@@ -1,0 +1,37 @@
+name = "ctrees"
+version = "0.2.0"
+description = "Choice Trees: a Lean 4 port of the Rocq ctrees library (coinductive semantics of nondeterminism)"
+keywords = ["coinduction", "bisimulation", "semantics", "interaction-trees"]
+license = "MIT"
+licenseFiles = ["LICENSE"]
+defaultTargets = ["Coinduction", "Event", "CTree", "Examples", "Tests"]
+allowNonModules = true
+
+[leanOptions]
+weak.linter.dupNamespace = false
+
+[[lean_lib]]
+name = "Coinduction"
+
+[[lean_lib]]
+name = "Event"
+
+[[lean_lib]]
+name = "CTree"
+
+[[lean_lib]]
+name = "Tests"
+globs = ["Tests.+"]
+
+[[lean_lib]]
+name = "Examples"
+globs = ["Examples.+"]
+
+[[require]]
+name = "mathlib"
+scope = "leanprover-community"
+rev = "v4.36.0"
+
+[[require]]
+name = "qpf"
+path = "plugins/qpftypes"
