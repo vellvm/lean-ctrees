@@ -4,7 +4,6 @@ import Examples.CCS.Denotation.Para
 
 /-! Replication and the denotation of CCS terms (← CCS/Denotation.v). -/
 
-section
 namespace Examples.CCS
 open CTree Coinduction
 open scoped CCSNotationsSem

@@ -15,7 +15,6 @@ subtrees, and `grw [h]` rewrites with `h : t ~ u` below the tagged operations. `
 `calc` also work on `~`.
 -/
 
-section
 universe u
 
 namespace CTree
@@ -40,7 +39,7 @@ def sb (L : Label.{u} E → Label.{u} F → Prop) :
 
 /-- Strong bisimulation. -/
 def sbisim (L : Label.{u} E → Label.{u} F → Prop) : Rel (CTree E C X) (CTree F D Y) :=
-  gfp (sb L)
+  OrderHom.gfp (sb L)
 
 /-- Strong bisimulation with equal labels. -/
 scoped infix:50 " ~ " => sbisim Eq
@@ -50,7 +49,7 @@ variable {L : Label.{u} E → Label.{u} F → Prop} {R : Rel (CTree E C X) (CTre
   {t : CTree E C X} {u : CTree F D Y}
 
 theorem sbisim_unfold : sbisim L t u ↔ sb L (sbisim L) t u :=
-  ⟨fun h => gfp_pfp (b := sb L) t u h, fun h => b_chain (gfp_chain (sb L)) t u h⟩
+  ⟨fun h => (sb L).map_gfp.ge t u h, fun h => b_chain (gfp_chain (sb L)) t u h⟩
 
 /-- Stuck trees are bisimilar. -/
 theorem isStuck_sb (ht : isStuck t) (hu : isStuck u) : sb L R t u :=
@@ -73,9 +72,6 @@ theorem sbisim_clos_sb (hR : Chain (sb L) R) :
       obtain ⟨l', t₁', ht₁', hR', hl⟩ := h₂.2 l₁ u₁' hu₁'
       obtain ⟨l₂, t₁, ht₁, hs₁, e₂⟩ := (sbisim_unfold.1 h₁).2 l' t₁' ht₁'
       exact ⟨l₂, t₁, ht₁, ih _ _ _ _ hs₁ hR' hs₂, e₂ ▸ e₁ ▸ hl⟩
-
-/-- `sb` from two simulations. -/
-theorem ss_sb (h₁ : ss L R t u) (h₂ : ss (flip L) (flip R) u t) : sb L R t u := ⟨h₁, h₂⟩
 
 end Heterogeneous
 
@@ -179,11 +175,6 @@ theorem sb_chain_bind_eq {R : Rel (CTree E C Y) (CTree E D Y)} (hR : Chain (sb E
     rw [he] at hr ⊢
     exact ss_bind_step hr (fun a b hab => hcont b a hab) fun x => by
       simpa only [he] using (hk x).2
-
-theorem sb_clo_bind_eq {R : Rel (CTree E C Y) (CTree E C Y)} (hR : Chain (sb Eq) R)
-    {t₁ t₂ : CTree E C X} {k₁ k₂ : X → CTree E C Y} (h₁ : t₁ ~ t₂) (h₂ : ∀ x, R (k₁ x) (k₂ x)) :
-    R (t₁ >>= k₁) (t₂ >>= k₂) :=
-  sb_chain_bind_eq hR h₁ h₂
 
 theorem sbisim_clo_bind_eq {t₁ : CTree E C X} {t₂ : CTree E D X} {k₁ : X → CTree E C X'}
     {k₂ : X → CTree E D X'} (h₁ : t₁ ~ t₂) (h₂ : ∀ x, k₁ x ~ k₂ x) : t₁ >>= k₁ ~ t₂ >>= k₂ :=
@@ -465,7 +456,7 @@ theorem sbisim_iter_codiagonal {I : Type u} (k : I → CTree E C (I ⊕ (I ⊕ X
     _ = _ := by rw [bind_assoc]
   have enter (j : I) := (observe_iter inner j).trans (resume j)
   have single (j : I) : (iter flat j).observe = (k j >>= flatK).observe :=
-    (observe_iter flat j).trans (congrArg observe (bind_map merge (k j) (iterK flat)))
+    (observe_iter flat j).trans (congrArg observe (bind_map_left merge (k j) (iterK flat)))
   -- The residual body is shared; either kind of back edge returns to this relation.
   let S (a b : CTree E C X) := ∃ v : CTree E C (I ⊕ (I ⊕ X)),
     a.observe = (v >>= nestedK).observe ∧ b.observe = (v >>= flatK).observe
@@ -479,10 +470,10 @@ theorem sbisim_iter_codiagonal {I : Type u} (k : I → CTree E C (I ⊕ (I ⊕ X
         guard_bind, observe_guard]
       exact .guard ⟨k j, resume j, single j⟩
     · simp only [CTreeF.bind, nestedK, flatK, iterK, Function.comp_apply, merge, Sum.elim_inr,
-        id_eq, ret_eq_pure, pure_bind', observe_guard]
+        id_eq, ret_eq_pure, pure_bind, observe_guard]
       exact .guard ⟨k j, enter j, single j⟩
     · simp only [CTreeF.bind, nestedK, flatK, iterK, Function.comp_apply, merge, Sum.elim_inr,
-        id_eq, ret_eq_pure, pure_bind', observe_pure]
+        id_eq, ret_eq_pure, pure_bind, observe_pure]
       exact .ret x
   | stuck => exact .stuck
   | step t => exact .step ⟨t, rfl, rfl⟩

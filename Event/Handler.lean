@@ -2,7 +2,6 @@
 
 import Event.Effect
 
-section
 namespace Event
 
 /-- A handler implements each event in `M` at its prescribed response type. -/

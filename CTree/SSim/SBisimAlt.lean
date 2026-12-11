@@ -9,7 +9,6 @@ A silent branch or guard advances the simulation in just one direction. An obser
 restores both directions (← `Eq/Epsilon.v`, `Eq/SSimAlt.v`, `Eq/SBisimAlt.v`).
 -/
 
-section
 universe u
 
 namespace CTree
@@ -65,7 +64,7 @@ def sb' (L : Label.{u} E → Label.{u} F → Prop) :
 
 /-- Alternative strong bisimilarity requires both directions at the root. -/
 def sbisim' (L : Label.{u} E → Label.{u} F → Prop) (t : CTree E C X) (u : CTree F D Y) :
-    Prop := ∀ side, gfp (sb' L) side t u
+    Prop := ∀ side, OrderHom.gfp (sb' L) side t u
 
 section Equivalence
 variable {L : Label.{u} E → Label.{u} F → Prop}
@@ -89,7 +88,7 @@ private theorem epsilon_prefix {a b d : CTree E C X} {l : Label.{u} E}
 private theorem ss_of_ss'_gen (hS : ∀ t u, S t u → ss'_gen L R S t u) : S ≤ ss L R := by
   have go {l o a} (d : HeadStep (E := E) (B := C) (R := X) l o a) :
       ∀ {t u}, t.observe = o → S t u → ∃ l' b, trans l' u b ∧ R a b ∧ L l l' := by
-    induction d using HeadStep.induct with
+    induction d with
     | br x _ ih =>
       intro t u ht h
       obtain ⟨u', he, hs⟩ := (hS _ _ h).2.1 _ _ ht x
@@ -120,14 +119,14 @@ theorem sbisim_sbisim' : sbisim L t u ↔ sbisim' L t u := by
       constructor <;> rintro rfl
       · exact ss'_gen_mon (fun _ _ ↦ both) le_rfl (ss'_gen_of_ss h)
       · exact ss'_gen_mon (fun _ _ ↦ both) le_rfl (ss'_gen_of_ss h)
-    exact fun h s ↦ le_gfp (b := sb' L) post s t u (both h s)
+    exact fun h s ↦ (sb' L).le_gfp post s t u (both h s)
   · intro h
-    refine le_gfp (b := sb L) (x := sbisim' L) (fun t u h => ?_) t u h
+    refine (sb L).le_gfp (a := sbisim' L) (fun t u h => ?_) t u h
     constructor
-    · apply ss_of_ss'_gen (S := gfp (sb' L) true) _ t u (h true)
-      exact fun _ _ ht ↦ (gfp_pfp (b := sb' L) true _ _ ht).1 rfl
-    · apply ss_of_ss'_gen (S := flip (gfp (sb' L) false)) _ u t (h false)
-      exact fun _ _ hu ↦ (gfp_pfp (b := sb' L) false _ _ hu).2 rfl
+    · apply ss_of_ss'_gen (S := OrderHom.gfp (sb' L) true) _ t u (h true)
+      exact fun _ _ ht ↦ ((sb' L).map_gfp.ge true _ _ ht).1 rfl
+    · apply ss_of_ss'_gen (S := flip (OrderHom.gfp (sb' L) false)) _ u t (h false)
+      exact fun _ _ hu ↦ ((sb' L).map_gfp.ge false _ _ hu).2 rfl
 
 end Equivalence
 

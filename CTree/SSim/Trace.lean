@@ -5,7 +5,6 @@ import Mathlib.Data.Seq.Defs
 
 /-! Finite and infinite traces of labelled transitions (← Eq/Trace.v). -/
 
-section
 universe u
 namespace CTree
 open Coinduction
@@ -25,7 +24,7 @@ def htr : Rel (Trace.{u} E) (CTree E C X) →o Rel (Trace.{u} E) (CTree E C X) w
     · obtain ⟨a, ha, hr⟩ := ht
       exact ⟨a, ha, h _ _ hr⟩
 
-def has_trace : Rel (Trace.{u} E) (CTree E C X) := gfp htr
+def has_trace : Rel (Trace.{u} E) (CTree E C X) := OrderHom.gfp htr
 
 def tracincl (t : CTree.{u} E C X) (t' : CTree.{u} E D Y) : Prop :=
   ∀ s, has_trace s t → has_trace s t'
@@ -35,7 +34,7 @@ def traceq (t : CTree.{u} E C X) (t' : CTree.{u} E D Y) : Prop :=
 
 theorem has_trace_unfold {s : Trace.{u} E} {t : CTree E C X} :
     has_trace s t ↔ htr has_trace s t :=
-  ⟨gfp_pfp (b := htr) s t, b_chain (gfp_chain htr) s t⟩
+  ⟨htr.map_gfp.ge s t, b_chain (gfp_chain htr) s t⟩
 
 theorem ssim_tracincl {t t' : CTree.{u} E C X} (h : t ≲ t') : tracincl t t' := by
   unfold tracincl

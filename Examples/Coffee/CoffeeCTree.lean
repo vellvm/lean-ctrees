@@ -4,7 +4,6 @@ import CTree.SSim.Trace
 
 /-! Early and late selection in two vending machines (← Coffee/coffeeCTree.v). -/
 
-section
 namespace Examples.Coffee
 open Event CTree Coinduction
 
@@ -32,12 +31,12 @@ private theorem vending_head : vending.observe = (emit .Coin (choice (menu · ve
   simp only [bind_trigger, vis_bind, emit, observe_vis]
   congr 1; funext _
   simp only [CTree.br2, CTree.br', Subeffect.map, br_bind, choice]
-  congr 1; funext ⟨b⟩; cases b <;> simp [menu, emit, CTree.iterK, vending]
+  congr 1; funext ⟨b⟩; cases b <;> simp [menu, emit, CTree.iterK]
 
 private theorem reapoff_head : reapoff.observe = (choice fun b ↦ emit .Coin (menu b reapoff)).observe := by
   rw [reapoff, observe_iter]
   simp only [CTree.br2, CTree.br', Subeffect.map, br_bind, choice, observe_br]
-  congr 1; funext ⟨b⟩; cases b <;> simp [menu, emit, CTree.iterK, reapoff]
+  congr 1; funext ⟨b⟩; cases b <;> simp [menu, emit, CTree.iterK]
 
 private theorem emit_inv {l e t r} (h : trans l (emit e t) r) :
     l = Label.obs (E := E) e ⟨⟩ ∧ r = t := by

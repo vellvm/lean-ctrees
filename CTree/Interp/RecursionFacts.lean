@@ -13,7 +13,6 @@ A guard is not a transition. The proofs therefore follow a transition through it
 by induction on its fuel (`transWithin`).
 -/
 
-section
 universe u
 namespace CTree
 open Event (Effect Handler)

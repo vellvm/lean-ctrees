@@ -1,3 +1,4 @@
+/- SPDX-License-Identifier: MIT -/
 import Coinduction.Rel
 import Lean.Elab.Tactic
 
@@ -20,15 +21,20 @@ macro "coinduction_infClosed" : tactic => `(tactic|
   (intro T hT; intros; simp only [sInf_apply, iInf_apply, iInf_Prop_eq];
    intro S; apply hT S.1 S.2 <;> assumption))
 
-/-- Unfold the head of `e` until it is `gfp b args`; returns `gfp b` and `args`. -/
+/-- Unfold the head of `e` until it is `OrderHom.gfp b args`; returns `OrderHom.gfp b`, that is
+`DFunLike.coe (@OrderHom.gfp X inst) b`, and `args`. -/
 private partial def gfpApp? (e : Expr) : MetaM (Option (Expr × Array Expr)) := do
   let e ← whnfCore e
-  if e.isAppOf ``Coinduction.gfp && e.getAppNumArgs ≥ 3 then
-    let args := e.getAppArgs
-    return some (mkAppN e.getAppFn (args.extract 0 3), args.extract 3 args.size)
+  let args := e.getAppArgs
+  if e.isAppOf ``DFunLike.coe && args.size ≥ 6 && args[4]!.isAppOfArity ``OrderHom.gfp 2 then
+    return some (mkAppN e.getAppFn (args.extract 0 6), args.extract 6 args.size)
   match ← unfoldDefinition? e with
   | some e => gfpApp? e
   | none => return none
+
+/-- `(X, inst, b)` for the first component `OrderHom.gfp b` of a result of `gfpApp?`. -/
+private def gfpParts (gb : Expr) : Expr × Expr × Expr :=
+  ((gb.getArg! 4).getArg! 0, (gb.getArg! 4).getArg! 1, gb.getArg! 5)
 
 /-- The last hypothesis `hR : Chain b R` on a local variable `R`: `(X, inst, b, R, hR)`. -/
 private def findChain (tac : String) : MetaM (Expr × Expr × Expr × Expr × Expr) := do
@@ -57,10 +63,11 @@ private def stepGoal (X inst b : Expr) (hyps : Array Expr) (P : Expr) : MetaM Ex
     let body ← hyps.foldrM (fun h acc => mkArrow (h.beta #[R]) acc) (P.beta #[bR])
     mkForallFVars #[R] (← mkArrow chain body)
 
-/-- `coinduction R hR CIH` on a goal `∀ xs, gfp b args` (the head may be a definition unfolding
-to `gfp b`) introduces a chain element `R` with `hR : Chain b R` and the coinduction hypothesis
-`CIH : ∀ xs, R args`, and leaves `∀ xs, b R args`. Proved by `tower` with the predicate
-`fun R => ∀ xs, R args`, so `CIH` may be used under any `b`-step taken with chain lemmas. -/
+/-- `coinduction R hR CIH` on a goal `∀ xs, OrderHom.gfp b args` (the head may be a definition
+unfolding to `OrderHom.gfp b`) introduces a chain element `R` with `hR : Chain b R` and the
+coinduction hypothesis `CIH : ∀ xs, R args`, and leaves `∀ xs, b R args`. Proved by `tower` with
+the predicate `fun R => ∀ xs, R args`, so `CIH` may be used under any `b`-step taken with chain
+lemmas. -/
 syntax (name := coinductionTac) &"coinduction" ppSpace binderIdent ppSpace binderIdent ppSpace
   binderIdent : tactic
 
@@ -72,13 +79,13 @@ elab_rules : tactic
     let ty := (← instantiateMVars (← g.getType)).consumeMData
     let (P, gb) ← forallTelescope ty fun xs body => do
       let some (gb, as) ← gfpApp? body
-        | throwError "coinduction: the goal is not of the form `∀ xs, gfp b args`"
+        | throwError "coinduction: the goal is not of the form `∀ xs, OrderHom.gfp b args`"
       if xs.any (gb.containsFVar ·.fvarId!) then
         throwError "coinduction: `{gb}` depends on a quantified variable; introduce it first"
-      let P ← withLocalDeclD `R (gb.getArg! 0) fun R => do
+      let P ← withLocalDeclD `R (gfpParts gb).1 fun R => do
         mkLambdaFVars #[R] (← mkForallFVars xs (mkAppN R as))
       return (P, gb)
-    let (X, inst, b) := (gb.getArg! 0, gb.getArg! 1, gb.getArg! 2)
+    let (X, inst, b) := gfpParts gb
     let hinf ← mkFreshExprSyntheticOpaqueMVar (← mkAppOptM ``InfClosed #[X, inst, P])
     let h ← mkFreshExprSyntheticOpaqueMVar (← stepGoal X inst b #[P] P) (← g.getTag)
     let pf ← mkAppOptM ``gfp_prop #[X, inst, b, P, ← mkAppOptM ``tower #[X, inst, b, P, hinf, h]]
@@ -207,9 +214,9 @@ elab_rules : tactic
     h.setTag (← g.getTag)
     replaceMainGoal [h]
 
-/-- `step` unfolds the goal one step: `gfp b args` becomes `b (gfp b) args`, and `R args` becomes
-`b R args` when a hypothesis `Chain b R` is in context (the head may be a definition unfolding to
-either form). -/
+/-- `step` unfolds the goal one step: `OrderHom.gfp b args` becomes `b (OrderHom.gfp b) args`, and
+`R args` becomes `b R args` when a hypothesis `Chain b R` is in context (the head may be a
+definition unfolding to either form). -/
 syntax (name := stepTac) &"step" : tactic
 
 elab_rules : tactic
@@ -219,12 +226,13 @@ elab_rules : tactic
     let ty ← instantiateMVars (← g.getType)
     let (X, inst, b, x, hx, as) ← match ← gfpApp? ty with
       | some (gb, as) =>
-        let (X, inst, b) := (gb.getArg! 0, gb.getArg! 1, gb.getArg! 2)
+        let (X, inst, b) := gfpParts gb
         pure (X, inst, b, gb, ← mkAppOptM ``gfp_chain #[X, inst, b], as)
       | none =>
         let e ← whnfR ty
         let R := e.getAppFn
-        unless R.isFVar do throwError "step: the goal is neither `gfp b args` nor `R args`"
+        unless R.isFVar do
+          throwError "step: the goal is neither `OrderHom.gfp b args` nor `R args`"
         let some (X, inst, b, hx) ← (← getLCtx).findDeclRevM? fun d => do
             if d.isImplementationDetail then return none
             let t ← whnfR (← instantiateMVars d.type)

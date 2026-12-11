@@ -35,12 +35,24 @@ example : trans (.val ((5, 6) : Nat × Nat))
     ((MonadIter.iter (countedTurn (E := E) (B := B)) false).run 3) .stuck := by
   simp only [StateT.run, MonadIter.iter, countedTurn]
   refine trans_iter.2 ?_
-  simp only [Bool.false_eq_true, ↓reduceIte, map_eq_bind_pure, pure_bind', Sum.map_inl, iterK]
+  simp only [Bool.false_eq_true, ↓reduceIte, map_eq_pure_bind, pure_bind, Sum.map_inl, iterK]
   refine trans.guard (trans_iter.2 ?_)
-  simp only [↓reduceIte, map_eq_bind_pure, pure_bind', Sum.map_inr, iterK]
+  simp only [↓reduceIte, pure_bind, Sum.map_inr, iterK]
   exact trans.val
 example {S T : Type} (t : CTree E B R) (k : R → CTree E B S) (h : S → CTree E B T) :
-    (t >>= k) >>= h = t >>= fun x => k x >>= h := CTree.bind_assoc _ _ _
+    (t >>= k) >>= h = t >>= fun x => k x >>= h := bind_assoc _ _ _
+
+/-! Equations between constructors are decided through `observe`. -/
+
+example (r : Nat) : (pure r : CTree E B Nat) ≠ .stuck := by simp [observe_inj_iff]
+example (t : CTree E B Nat) (e : E.I) (k : E.O e → CTree E B Nat) : t.step ≠ .vis e k := by
+  simp [observe_inj_iff]
+example : (spin : CTree E B Nat) ≠ .stuck := by simp [observe_inj_iff]
+
+/-! `interp_state` is `interp` in the monad `StateT S (CTree E B)`. -/
+
+example {S : Type} (h : Handler E (StateT S (CTree E B))) (t : CTree E B Nat) :
+    interp_state h t = interp h t := rfl
 
 /-! The tower tactics operate on Mathlib fixed points. -/
 
@@ -49,11 +61,11 @@ open Coinduction
 
 def constB (p : Prop) : Rel Nat Nat →o Rel Nat Nat := OrderHom.const _ fun _ _ => p
 
-example (x y : Nat) : gfp (constB True) x y := by
+example (x y : Nat) : OrderHom.gfp (constB True) x y := by
   coinduction _ _ _
   trivial
 
-example (x y : Nat) : ¬ gfp (constB False) x y := fun h => gfp_pfp (b := constB False) _ _ h
+example (x y : Nat) : ¬ OrderHom.gfp (constB False) x y := fun h => (constB False).map_gfp.ge _ _ h
 
 example (b : Rel Nat Nat →o Rel Nat Nat) (R : Rel Nat Nat) (hR : Chain b R)
     (x y : Nat) (h : b R x y) : R x y := by step; exact h
@@ -90,7 +102,7 @@ example {I : Type} (body : I → CTree E B (I ⊕ Nat)) (i j : I)
   calc
     trans l (.iter body i) u ↔ trans l (body i >>= iterK body) u := trans_iter
     _ ↔ trans l (.iter body j) u := by
-      rw [restart, ret_eq_pure, pure_bind', iterK]
+      rw [restart, ret_eq_pure, pure_bind, iterK]
       exact ⟨trans_guard_inv, trans_guard⟩
 example : isStuck (CTree.spin : CTree E B Nat) := spin_isStuck
 
@@ -144,7 +156,7 @@ example :
   intro k h
   have loops : (iter (fun j => iter k j) ⟨⟩) ~ (spin : CTree E B Nat) := by
     have h := sbisim_iter_codiagonal k ⟨⟩
-    simp only [k, map_eq_bind_pure, ret_eq_pure, pure_bind', Sum.elim_inr, id_eq] at h
+    simp only [k, map_eq_pure_bind, ret_eq_pure, pure_bind, Sum.elim_inr, id_eq] at h
     exact h
   have silent := isStuck_sbisim loops spin_isStuck
   have returns : trans (.val (Sum.inl PUnit.unit : PUnit ⊕ Nat)) (iter k ⟨⟩) .stuck :=
@@ -170,8 +182,8 @@ example : trans (.val false) (mrec (parity (E := E) (B := B)) (true, 3)) .stuck 
   simp only [mrec]
   rw [trans_iff_headStep, observe_interp_mrec]; simp only [parity, trigger_inl1, CTree.trigger, observe_vis]
   refine .guard ?_; rw [observe_interp_mrec]; simp only [parity, trigger_inl1, CTree.trigger, vis_bind, observe_vis]
-  refine .guard ?_; rw [observe_interp_mrec]; simp only [parity, trigger_inl1, CTree.trigger, vis_bind, observe_vis]
-  refine .guard ?_; rw [observe_interp_mrec]; simp only [parity, pure_bind', observe_pure]
+  refine .guard ?_; rw [observe_interp_mrec]; simp only [parity, observe_vis]
+  refine .guard ?_; rw [observe_interp_mrec]; simp only [pure_bind, observe_pure]
   exact .val
 
 private def sumTo : Nat → CTree.{0} (callE Nat Nat ⊕ₑ E) B Nat
@@ -182,11 +194,11 @@ private def sumTo : Nat → CTree.{0} (callE Nat Nat ⊕ₑ E) B Nat
 example : trans (.val 3) (rec (sumTo (E := E) (B := B)) 2) .stuck := by
   simp only [rec, mrec]
   rw [trans_iff_headStep, observe_interp_mrec]
-  simp only [sumTo, call, CTree.trigger, vis_bind, pure_bind', observe_vis]
+  simp only [sumTo, call, CTree.trigger, vis_bind, pure_bind, observe_vis]
   refine .guard ?_; rw [observe_interp_mrec]
-  simp only [sumTo, call, CTree.trigger, bind_assoc, vis_bind, pure_bind', observe_vis]
+  simp only [sumTo, pure_bind, observe_vis]
   refine .guard ?_; rw [observe_interp_mrec]
-  simp only [sumTo, pure_bind', observe_pure]
+  simp only [observe_pure]
   exact .val
 -- An external event passes through; the residual interpreter sits behind the loop's guard.
 example {D : Effect.{0}} (ctx : Handler D (CTree.{0} (D ⊕ₑ E) B)) (e : E.I)

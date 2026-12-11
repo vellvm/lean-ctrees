@@ -1,3 +1,4 @@
+/- SPDX-License-Identifier: MIT -/
 import CTree.Core.Definitions
 import Coinduction
 
@@ -13,8 +14,6 @@ namespace CTree
 open Event (Effect Subeffect Handler)
 open Coinduction CTree
 
-set_option linter.dupNamespace false
-
 variable {E B : Effect.{u}} {X Y : Type u}
 
 /-- One layer of constructor matching. -/
@@ -23,11 +22,11 @@ def equF : Rel (CTree E B X) (CTree E B X) →o Rel (CTree E B X) (CTree E B X) 
   monotone' _ _ h _ _ hm := hm.mono h
 
 /-- Strong equality of trees as a greatest fixpoint (Rocq `equ eq`). -/
-def equ : Rel (CTree E B X) (CTree E B X) := gfp equF
+def equ : Rel (CTree E B X) (CTree E B X) := OrderHom.gfp equF
 
 theorem equ_iff_eq {t u : CTree E B X} : equ t u ↔ t = u :=
-  ⟨bisim equ (fun _ _ h => (gfp_pfp : gfp equF ≤ _) _ _ h) t u, fun h => h ▸
-    (le_gfp (b := equF) (x := Eq) fun _ _ h => h ▸ CTreeF.Matches.refl (fun _ => rfl) _) t t rfl⟩
+  ⟨bisim equ (fun _ _ h => (equF.map_gfp.ge : OrderHom.gfp equF ≤ _) _ _ h) t u, fun h => h ▸
+    (equF.le_gfp (a := Eq) fun _ _ h => h ▸ CTreeF.Matches.refl (fun _ => rfl) _) t t rfl⟩
 
 alias ⟨eq_of_equ, _⟩ := equ_iff_eq
 

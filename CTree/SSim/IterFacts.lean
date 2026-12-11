@@ -4,7 +4,6 @@ import CTree.Eq.SBisim
 
 /-! # Strong bisimulation of iterations (← `Eq/IterFacts.v`) -/
 
-section
 universe u
 
 namespace CTree
@@ -22,11 +21,11 @@ private theorem iter_match {R : Rel (CTree E C X) (CTree E C X)} (h : ∀ i, s i
     ∀ l t, HeadStep l a.observe t → ∃ w, trans l b w ∧ t ~ w
   have body (j : I) : Sim (s j) (s' j) := by
     intro l t ht
-    obtain ⟨_, w, hw, htw, rfl⟩ := (sbisim_unfold.1 (h j)).1 _ _ ht.toTrans
+    obtain ⟨_, w, hw, htw, rfl⟩ := (sbisim_unfold.1 (h j)).1 _ _ (trans_iff_headStep.2 ht)
     exact ⟨w, hw, htw⟩
   have go {l o v} (d : HeadStep l o v) : ∀ a b, (a >>= CTree.iterK s).observe = o → Sim a b →
       ∃ w, trans l (b >>= CTree.iterK s') w ∧ R v w := by
-    induction d using HeadStep.induct with
+    induction d with
     | br x _ ih =>
       intro a b ho hab
       rcases observe_bind_br_inv ho with ⟨z, _, hz⟩ | ⟨k, hk, he⟩

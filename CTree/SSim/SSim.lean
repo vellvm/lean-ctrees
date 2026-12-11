@@ -4,7 +4,6 @@ import CTree.Eq.SBisim
 
 /-! Strong similarity and its proof rules (← Eq/SSim.v). -/
 
-section
 universe u
 namespace CTree
 open Event (Effect)
@@ -12,7 +11,7 @@ open Coinduction
 variable {E F C D : Effect.{u}} {X Y : Type u}
 
 def ssim (L : Label.{u} E → Label.{u} F → Prop) : Rel (CTree E C X) (CTree F D Y) :=
-  gfp (ss L)
+  OrderHom.gfp (ss L)
 
 scoped infix:50 " ≲ " => ssim Eq
 
@@ -21,7 +20,7 @@ variable {L : Label.{u} E → Label.{u} F → Prop} {R : Rel (CTree E C X) (CTre
   {t t' : CTree E C X} {u u' : CTree F D Y}
 
 theorem ssim_unfold : ssim L t u ↔ ss L (ssim L) t u :=
-  ⟨gfp_pfp (b := ss L) t u, b_chain (gfp_chain (ss L)) t u⟩
+  ⟨(ss L).map_gfp.ge t u, b_chain (gfp_chain (ss L)) t u⟩
 
 theorem sbisim_clos_ss (hR : Chain (ss L) R) :
     ∀ t t' u' u, t ~ t' → R t' u' → u' ~ u → R t u := by

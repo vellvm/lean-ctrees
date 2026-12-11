@@ -4,7 +4,6 @@ import CTree
 
 /-! CCS channels, actions and processes (← CCS/Syntax.v). -/
 
-section
 namespace Examples.CCS
 
 abbrev chan := String

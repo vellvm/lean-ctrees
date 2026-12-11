@@ -6,7 +6,6 @@ import Mathlib.Logic.Equiv.Fin.Basic
 
 /-! Visibility, thread vectors and permutations (← Yield/Util.v). -/
 
-section
 namespace Examples.Yield
 open Event CTree
 
@@ -28,7 +27,7 @@ private theorem visible_of_obs {e : E.I} {x : E.O e} {r : CTree.{u} E voidE R}
   rw [trans_iff_headStep] at h
   generalize hl : (Label.obs e x : Label.{u} E) = l at h
   generalize he : t.observe = o at h
-  induction h using HeadStep.induct generalizing t with
+  induction h generalizing t with
   | @br c => exact nomatch c
   | guard _ ih =>
     obtain ⟨k, hk⟩ := ih hl rfl

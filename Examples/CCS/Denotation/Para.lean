@@ -4,7 +4,6 @@ import Examples.CCS.Denotation.Defs
 
 /-! Transitions and algebra of CCS prefix, restriction, choice and parallel (← CCS/Denotation.v). -/
 
-section
 namespace Examples.CCS
 open CTree Coinduction
 open scoped CCSNotationsSem
@@ -51,7 +50,7 @@ theorem trans_new (h : trans l p p') (hc : can_comm c l = true) :
   suffices hh : trans l (new c p) (.guard (new c p')) from ⟨_, hh, sb_guard _⟩
   rw [trans_iff_headStep] at h
   generalize he : p.observe = o at h
-  induction h using HeadStep.induct generalizing p with
+  induction h generalizing p with
   | br x _ ih =>
     rw [trans_iff_headStep, observe_new, he]; exact .br x (by rw [observe_guard]; exact .guard (ih hc rfl))
   | guard _ ih =>

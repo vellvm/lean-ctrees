@@ -4,7 +4,6 @@ import Examples.CCS.Syntax
 
 /-! CCS operational semantics and strong bisimulation (← CCS/Operational.v). -/
 
-section
 namespace Examples.CCS.Operational
 open Coinduction
 
@@ -40,7 +39,7 @@ theorem ex3 (P Q R α) (h : step α (ex P Q) R) :
   unfold ex at h
   cases h with
   | SRes h hc =>
-    repeat' first | assumption | contradiction | exact Or.inl ⟨rfl, rfl⟩ | exact Or.inr ⟨rfl, rfl⟩
+    repeat' first | contradiction | exact Or.inl ⟨rfl, rfl⟩ | exact Or.inr ⟨rfl, rfl⟩
                   | cases ‹step _ (.ParaT _ _) _› | cases ‹step _ (.PlusT _ _) _›
                   | cases ‹step _ (.ActionT _ _) _›
     exact (by decide : op (.Send Ex.b) ≠ .Rcv Ex.a) (Option.some.inj (action_label ‹step _ _ _›))
@@ -56,6 +55,6 @@ def b : Rel term term →o Rel term term where
   toFun R p q := s R p q ∧ s (flip R) q p
   monotone' _ _ h _ _ hp := ⟨s.mono h _ _ hp.1, s.mono (fun x y ↦ h y x) _ _ hp.2⟩
 
-def bisim : Rel term term := gfp b
+def bisim : Rel term term := OrderHom.gfp b
 
 end Examples.CCS.Operational

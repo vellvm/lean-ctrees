@@ -5,7 +5,6 @@ import CTree.SSim.IterFacts
 
 /-! Alternative bisimulation can step through a silent branch (← AltBisim/BisimExample.v). -/
 
-section
 namespace Examples.AltBisim
 open Event CTree Coinduction
 
@@ -28,12 +27,12 @@ theorem unfold_t : t ~ CTree.br2 t (CTree.trigger true >>= fun _ ↦ t) := by
     conv_rhs => simp only [Bool.false_eq_true, ↓reduceIte, bind_trigger]
     rw [vis_bind]
     apply sb_vis; intro _
-    rw [pure_bind']
+    rw [pure_bind]
     exact sb_guard t
   · dsimp only [Subeffect.map]
     conv_lhs => arg 1; simp only [↓reduceIte]
     conv_rhs => simp only [↓reduceIte]
-    rw [pure_bind']
+    rw [pure_bind]
     exact sb_guard t
 
 theorem unfold_u : u ~ CTree.br2 (CTree.trigger true >>= fun _ ↦ u) u := by
@@ -45,14 +44,14 @@ theorem unfold_u : u ~ CTree.br2 (CTree.trigger true >>= fun _ ↦ u) u := by
   · dsimp only [Subeffect.map]
     conv_lhs => arg 1; simp only [Bool.false_eq_true, ↓reduceIte]
     conv_rhs => simp only [Bool.false_eq_true, ↓reduceIte]
-    rw [pure_bind']
+    rw [pure_bind]
     exact sb_guard u
   · dsimp only [Subeffect.map]
     conv_lhs => arg 1; simp only [↓reduceIte, bind_trigger]
     conv_rhs => simp only [↓reduceIte, bind_trigger]
     rw [vis_bind]
     apply sb_vis; intro _
-    rw [pure_bind']
+    rw [pure_bind]
     exact sb_guard u
 
 theorem bisim_t_u : t ~ u := by

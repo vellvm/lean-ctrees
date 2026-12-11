@@ -3,7 +3,6 @@ import CTree.Eq.Trans
 
 /-! Simple handlers and deterministic silent returns (← Misc/Pure.v, Eq/Epsilon.v). -/
 
-section
 universe u
 namespace CTree
 open Event (Effect Subeffect)
@@ -55,7 +54,7 @@ theorem trans_iff_exists_within {l : Label.{u} E} {t r : CTree E B X} :
   generalize t.observe = o
   constructor
   · intro h
-    induction h using HeadStep.induct with
+    induction h with
     | br x _ ih => obtain ⟨_, h⟩ := ih; exact ⟨_, .br x h⟩
     | guard _ ih => obtain ⟨_, h⟩ := ih; exact ⟨_, .guard h⟩
     | step => exact ⟨1, .step⟩

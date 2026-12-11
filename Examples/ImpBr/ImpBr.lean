@@ -5,7 +5,6 @@ import CTree.Misc.Pure
 
 /-! Imp with nondeterministic branching and a memory handler (← `ImpBr/ImpBr.v`). -/
 
-section
 namespace Examples.ImpBr
 open CTree Event
 
@@ -112,7 +111,7 @@ theorem branch_ex (s : env) :
     ℑ (.Branch (.Seq (.Assign "x" (.Lit 0)) (.Assign "x" (.Lit 1))) .Block) s ~
       ℑ (.Assign "x" (.Lit 1)) s := by
   apply sbisim_trans (branch_block_r_interp _ s)
-  simp only [interp_imp, denote_imp, denote_expr, pure_bind', CTree.trigger,
+  simp only [interp_imp, denote_imp, denote_expr, pure_bind, CTree.trigger,
     interp_state_bind, interp_state_vis, interp_state_ret, handle_imp,
     guard_bind, alist_add_alist_add]
   exact sb_guard _

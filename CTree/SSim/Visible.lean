@@ -4,7 +4,6 @@ import CTree.Eq.Trans
 
 /-! Visible constructors reached through finite silent prefixes (← Eq/Visible.v). -/
 
-section
 universe u
 namespace CTree
 open Event (Effect)

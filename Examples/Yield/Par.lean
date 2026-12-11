@@ -4,7 +4,6 @@ import Examples.Yield.Util
 
 /-! Scheduling yielding and forking threads (← Yield/Par.v). -/
 
-section
 namespace Examples.Yield
 open Event CTree Coinduction
 
@@ -209,7 +208,7 @@ private theorem visible_internal {s t : thread E} {l} (h : trans l s t) :
     (l = .tau → visible s (.step t)) ∧ (l = .val (⟨⟩ : PUnit.{1}) → visible s (.ret ⟨⟩)) := by
   rw [trans_iff_headStep] at h
   generalize he : s.observe = o at h
-  induction h using HeadStep.induct generalizing s with
+  induction h generalizing s with
   | @br c => exact nomatch c
   | guard _ ih =>
     exact ⟨fun hl ↦ .guard he ((ih rfl).1 hl),

@@ -1,7 +1,5 @@
 /- SPDX-License-Identifier: MIT -/
 
-section
-
 namespace Event
 
 structure Effect : Type (u + 1) where

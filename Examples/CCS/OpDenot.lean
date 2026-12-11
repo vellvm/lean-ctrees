@@ -5,7 +5,6 @@ import Examples.CCS.Operational
 
 /-! Correspondence of operational and tree bisimilarity (← CCS/OpDenot.v). -/
 
-section
 namespace Examples.CCS
 open CTree Coinduction Operational
 
@@ -213,7 +212,7 @@ theorem cross_model_compose {T t u U} : bisimilar t T → Operational.bisim t u 
   revert T t u U
   coinduction R _ ih
   intro T t u U ht h hu
-  have hop := gfp_pfp (b := Operational.b) _ _ h
+  have hop := Operational.b.map_gfp.ge _ _ h
   constructor
   · intro l T' hT
     obtain ⟨t', hs, ht'⟩ := bisimilar_bisim.2 _ _ _ _ ht hT

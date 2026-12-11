@@ -4,7 +4,6 @@ import Examples.Yield.Par
 
 /-! Imp with yield, fork, and shared memory (← `Yield/Lang.v`). -/
 
-section
 namespace Examples.Yield
 open Event CTree
 
@@ -124,7 +123,7 @@ local notation "br₁ " t:max => CTree.brn 1 (fun _ ↦ t)
 private theorem schedule_none {F : Effect.{0}} {n} (v : vec F (n+1)) :
     schedule (n+1) v none ~ yield; (CTree.brn (n+1) fun i ↦ schedule (n+1) v (some i)) := by
   apply sbisim_trans (schedule_unfold v none)
-  simp only [schedule_match, vis_bind, CTree.brn, br'_bind, pure_bind', CTree.iterK, schedule]
+  simp only [schedule_match, vis_bind, CTree.brn, br'_bind, pure_bind, CTree.iterK, schedule]
   grw [sb_guard]
 
 private theorem schedule_pool_eq {F : Effect.{0}} {n} {v w : vec F n} {i : Option (Fin n)}
@@ -144,17 +143,17 @@ theorem schedule_forks_equ (t1 t2 : stmt) :
         (schedule 2 (cons_vec (denote_imp t2) (fun _ ↦ denote_imp t1)) none) := by
   apply sbisim_trans (schedule_unfold _ _)
   simp only [schedule_match, denote_imp, CTree.trigger', CTree.vis', Subeffect.map,
-    observe_vis, vis_bind, pure_bind', CTree.iterK]
+    observe_vis, vis_bind, pure_bind, CTree.iterK]
   apply sb_vis; intro _
   apply sbisim_guard_l
   apply sbisim_trans (schedule_unfold _ _)
-  simp only [schedule_match, cons_vec, Fin.cons_succ, replace_vec_eq, denote_imp,
-    CTree.trigger', CTree.vis', Subeffect.map, observe_vis, vis_bind, pure_bind', CTree.iterK]
+  simp only [schedule_match, cons_vec, Fin.cons_succ, replace_vec_eq,
+    observe_vis, vis_bind, pure_bind, CTree.iterK]
   apply sb_vis; intro _
   apply sbisim_guard_l
   apply sbisim_trans (schedule_unfold _ _)
-  simp only [schedule_match, cons_vec, Fin.cons_succ, replace_vec_eq, denote_imp,
-    observe_pure, pure_bind', CTree.iterK]
+  simp only [schedule_match, Fin.cons_succ, replace_vec_eq,
+    observe_pure, pure_bind, CTree.iterK]
   apply sbisim_guard
   apply schedule_pool_eq
   exact Fin.forall_fin_two.mpr ⟨rfl, rfl⟩
@@ -206,12 +205,12 @@ theorem fork_skip_equ (s : stmt) :
       spawn; (CTree.guard (yield; br₁ (interp_concurrency s))) := by
   apply sbisim_trans (schedule_unfold _ _)
   simp only [schedule_match, denote_imp, CTree.trigger', CTree.vis', Subeffect.map,
-    observe_vis, vis_bind, pure_bind', CTree.iterK]
+    observe_vis, vis_bind, pure_bind, CTree.iterK]
   apply sb_vis; intro _
   apply sbisim_guard_l
   apply sbisim_trans (schedule_unfold _ _)
-  simp only [schedule_match, cons_vec, Fin.cons_succ, replace_vec_eq, denote_imp,
-    observe_pure, pure_bind', CTree.iterK]
+  simp only [schedule_match, cons_vec, Fin.cons_succ, replace_vec_eq,
+    observe_pure, pure_bind, CTree.iterK]
   apply sbisim_guard
   exact resume_one _ _ rfl
 
@@ -220,7 +219,7 @@ theorem yield_equ (s : stmt) :
       CTree.guard (yield; br₁ (interp_concurrency s)) := by
   apply sbisim_trans (schedule_unfold _ _)
   simp only [schedule_match, denote_imp, CTree.trigger', CTree.vis', Subeffect.map,
-    observe_bind, observe_vis, CTreeF.bind, pure_bind', CTree.iterK, schedule]
+    observe_bind, observe_vis, CTreeF.bind, pure_bind, CTree.iterK]
   apply sbisim_guard
   exact resume_one _ _ rfl
 
@@ -241,7 +240,7 @@ theorem fork_skip_yield (s : stmt) :
     interp_spawn (interp_concurrency (.Seq .YieldS s)) ~
       interp_spawn (interp_concurrency (.Fork s .Skip)) := by
   grw [yield_equ s, fork_skip_equ s]
-  simp only [interp_spawn, interp_vis, handle_spawn, pure_bind']
+  simp only [interp_spawn, interp_vis, handle_spawn, pure_bind]
   exact sbisim_symm (sb_guard _)
 
 private theorem skip_yield (s : stmt) :
@@ -252,7 +251,7 @@ private theorem skip_yield (s : stmt) :
     grw [sb_guard, br1_guard, sb_guard]
   grw [yield_equ s, erase]
   simp only [interp_yield, interp_spawn, interp_vis, handle_spawn, handle_yield,
-    CTree.trigger', CTree.vis', Subeffect.map, vis_bind, pure_bind', interp_guard]
+    CTree.trigger', CTree.vis', Subeffect.map, vis_bind, pure_bind, interp_guard]
   exact sbisim_guard_l (sb_guard _)
 theorem yield_yield_fork (s : stmt) :
     interp_yield (interp_spawn (interp_concurrency (.Seq .YieldS (.Seq .YieldS s)))) ~
@@ -269,10 +268,10 @@ theorem while_true_unfold_sbisim (s : stmt) :
   conv_lhs => rw [denote_imp, «while»]
   apply sbisim_trans sbisim_iter_unfold
   have ht : is_true 1 = true := rfl
-  conv_lhs => arg 1; rw [denote_expr, pure_bind', ht]; simp only [↓reduceIte]
+  conv_lhs => arg 1; rw [denote_expr, pure_bind, ht]; simp only [↓reduceIte]
   rw [bind_assoc]
   gcongr
-  rw [pure_bind']
+  rw [pure_bind]
   exact sb_guard _
 theorem commut_forks_unfold (s : stmt) :
     interp_concurrency (.Fork (.While (.Lit 1) .YieldS) (.Fork s .Skip)) ~
@@ -286,14 +285,14 @@ theorem assign_equ : interp_concurrency (.Assign "x" (.Lit 2)) ~
     (writeX 2; (CTree.guard (pure PUnit.unit)) : completed MemE) := by
   apply sbisim_trans (schedule_unfold _ _)
   simp only [schedule_match, denote_imp, denote_expr, CTree.trigger', CTree.vis', Subeffect.map,
-    pure_bind', observe_vis, vis_bind, CTree.iterK]
+    pure_bind, observe_vis, vis_bind, CTree.iterK]
   apply sb_vis; rintro ⟨⟩
   apply sbisim_guard_l
   apply sbisim_trans (schedule_unfold _ _)
-  simp only [schedule_match, replace_vec_eq, observe_pure, pure_bind', CTree.iterK]
+  simp only [schedule_match, replace_vec_eq, observe_pure, pure_bind, CTree.iterK]
   apply sbisim_guard
   apply sbisim_trans (schedule_unfold _ _)
-  simp only [schedule_match, pure_bind', CTree.iterK]
+  simp only [schedule_match, pure_bind, CTree.iterK]
   exact sbisim_refl _
 
 theorem fork_assign_assign_equ :
@@ -302,16 +301,16 @@ theorem fork_assign_assign_equ :
         completed MemE) := by
   apply sbisim_trans (schedule_unfold _ _)
   simp only [schedule_match, denote_imp, CTree.trigger', CTree.vis', Subeffect.map,
-    observe_vis, vis_bind, pure_bind', CTree.iterK]
+    observe_vis, vis_bind, pure_bind, CTree.iterK]
   apply sb_vis; intro _
   apply sbisim_guard_l
   apply sbisim_trans (schedule_unfold _ _)
-  simp only [schedule_match, cons_vec, Fin.cons_succ, replace_vec_eq, denote_imp, denote_expr,
-    CTree.trigger', CTree.vis', Subeffect.map, pure_bind', observe_vis, vis_bind, CTree.iterK]
+  simp only [schedule_match, cons_vec, Fin.cons_succ, replace_vec_eq, denote_expr,
+    pure_bind, observe_vis, vis_bind, CTree.iterK]
   apply sb_vis; rintro ⟨⟩
   apply sbisim_guard_l
   apply sbisim_trans (schedule_unfold _ _)
-  simp only [schedule_match, cons_vec, Fin.cons_succ, replace_vec_eq, observe_pure, pure_bind',
+  simp only [schedule_match, replace_vec_eq, observe_pure, pure_bind,
     CTree.iterK]
   apply sbisim_guard
   apply sbisim_trans (resume_one _ (denote_imp (.Assign "x" (.Lit 2)))
@@ -333,7 +332,7 @@ theorem interp_fork_assign_assign (s : env) :
   · exact handle_state_is_simple
   simp only [interp_yield, interp_spawn, interp_vis, interp_guard, interp_br', interp_ret,
     handle_spawn, handle_yield, handle_state, CTree.trigger', CTree.trigger, CTree.vis',
-    CTree.brn, CTree.br', Subeffect.map, vis_bind, pure_bind',
+    CTree.brn, CTree.br', Subeffect.map, vis_bind, pure_bind,
     interp_state_vis, interp_state_guard, interp_state_br, interp_state_ret, bind_branch',
     alist_add_alist_add]
   iterate 7 apply sbisim_guard_l

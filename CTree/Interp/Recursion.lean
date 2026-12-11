@@ -9,7 +9,6 @@ import CTree.Core.Definitions
 (← `Interp/Recursion.v`).
 -/
 
-section
 universe u
 namespace CTree
 open Event (Effect Handler)

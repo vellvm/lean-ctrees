@@ -11,7 +11,6 @@ descends finitely through `br` and `guard` until an observable node steps:
 - `step t` steps to `t`, emitting `tau`.
 -/
 
-section
 universe u
 
 namespace CTree
@@ -76,32 +75,6 @@ theorem trans_iter {I : Type u} {i : I} {s : I → CTree E B (I ⊕ X)}
 
 theorem trans_iff_headStep {t u : CTree E B R} {l : Label E} :
     trans l t u ↔ HeadStep l t.observe u := Iff.rfl
-
-namespace HeadStep
-
-theorem toTrans {t u : CTree E B R} {l : Label E} (h : HeadStep l t.observe u) :
-    trans l t u := h
-
-/-- Induction on the observable layers of a derivation. -/
-@[elab_as_elim] theorem induct
-    {motive : ∀ l o t, HeadStep (E := E) (B := B) (R := R) l o t → Prop}
-    (br : ∀ {c : B.I} (x : B.O c) {k : B.O c → CTree E B R} {l t},
-      (h : HeadStep l (k x).observe t) → motive l (k x).observe t h → motive l (.br c k) t (.br x h))
-    (guard : ∀ {t t' : CTree E B R} {l},
-      (h : HeadStep l t.observe t') → motive l t.observe t' h → motive l (.guard t) t' (.guard h))
-    (step : ∀ {t}, motive .tau (.step t) t .step)
-    (obs : ∀ {e : E.I} {k : E.O e → CTree E B R} (x : E.O e),
-      motive (.obs e x) (.vis e k) (k x) (.obs x))
-    (val : ∀ {r}, motive (.val r) (.ret r) .stuck .val)
-    {l o t} (d : HeadStep l o t) : motive l o t d := by
-  induction d with
-  | br x h ih => exact br x h ih
-  | guard h ih => exact guard h ih
-  | step => exact step
-  | obs x => exact obs x
-  | val => exact val
-
-end HeadStep
 
 /-- A tree is stuck if it cannot step. -/
 def isStuck (t : CTree E B R) : Prop := ∀ l u, ¬ trans l t u
@@ -269,7 +242,7 @@ theorem spin_gen_isStuck (c : B.I) : isStuck (CTree.spin_gen c : CTree E B X) :=
   let t : CTree E B X := .spin_gen c
   have ht : t.observe = .br c fun _ => .guard t := observe_spin_gen c
   have no {l o u} (d : HeadStep l o u) : o = t.observe ∨ o = .guard t → False := by
-    induction d using HeadStep.induct with
+    induction d with
     | br _ _ ih =>
       rintro (e | e)
       · rw [ht] at e; cases e; exact ih (.inr (observe_guard t))
@@ -288,7 +261,7 @@ theorem spin_isStuck : isStuck (CTree.spin : CTree E B X) := by
   intro l u h
   rw [trans_iff_headStep] at h
   generalize he : (CTree.spin : CTree E B X).observe = o at h
-  induction h using HeadStep.induct with
+  induction h with
   | guard _ ih => rw [observe_spin] at he; cases he; exact ih rfl
   | _ => rw [observe_spin] at he; cases he
 
@@ -310,7 +283,7 @@ theorem trans_bind_inv (h : trans l (t >>= k) u) :
       (∃ x, trans (.val x) t .stuck ∧ trans l (k x) u) := by
   simp only [trans_iff_headStep] at *
   generalize ht : (t >>= k).observe = o at h
-  induction h using HeadStep.induct generalizing t with
+  induction h generalizing t with
   | @br c x g l u h ih =>
     rcases observe_bind_br_inv ht with ⟨r, hr, hk⟩ | ⟨g₀, hg, he⟩
     · rw [hr]; exact .inr ⟨r, .val, hk ▸ HeadStep.br x h⟩
@@ -347,7 +320,7 @@ theorem trans_bind_l {u : CTree E B X} (hl : ¬ IsVal l) (h : trans l t u) :
   simp only [trans_iff_headStep] at *
   rw [observe_bind]
   generalize t.observe = o at *
-  induction h using HeadStep.induct with
+  induction h with
   | br x _ ih => exact .br x (by rw [observe_bind]; exact ih hl)
   | guard _ ih => exact .guard (by rw [observe_bind]; exact ih hl)
   | step => exact .step
@@ -361,7 +334,7 @@ theorem trans_bind_r {x : X} (h₁ : trans (.val x) t .stuck) (h₂ : trans l (k
   generalize t.observe = o at *
   generalize hl : (Label.val x : Label E) = lv at h₁
   generalize (CTree.stuck : CTree E B X) = s at h₁
-  induction h₁ using HeadStep.induct with
+  induction h₁ with
   | br x _ ih => exact .br x (by rw [observe_bind]; exact ih hl)
   | guard _ ih => exact .guard (by rw [observe_bind]; exact ih hl)
   | step => cases hl

@@ -5,7 +5,6 @@ import CTree.Interp.Fold
 
 /-! Parallel composition and replication on coinductive residuals (← CCS/Denotation.v). -/
 
-section
 namespace Examples.CCS
 open Event CTree Coinduction
 
@@ -105,28 +104,28 @@ theorem trans_para_iff {p q r : ccs} {l : Label ActionE} :
       (∃ q', trans l q q' ∧ r = .guard (p ∥ q')) ∨
       (∃ a b p' q', l = .tau ∧ trans (comm a) p p' ∧ trans (comm b) q q' ∧
         are_opposite a b ∧ r = .guard (p' ∥ q')) := by
-  rw [para, trans_iter, paraBody, br2_bind, trans_br2_iff, CTree.bind_assoc, CTree.bind_assoc,
+  rw [para, trans_iter, paraBody, br2_bind, trans_br2_iff, bind_assoc, bind_assoc,
     trans_read (onlyReturns_head p), trans_read (onlyReturns_head q)]
   constructor
   · rintro (⟨act, hact, hr⟩ | ⟨act, hact, hr⟩)
     · cases act with
       | ret x => exact nomatch x
       | step p' =>
-        simp only [step_bind, pure_bind', CTree.iterK] at hr
+        simp only [step_bind, pure_bind, CTree.iterK] at hr
         obtain ⟨rfl, rfl⟩ := trans_step_inv hr
         exact .inl ⟨p', trans_ABr hact, rfl⟩
       | vis a kp =>
         rw [br2_bind, trans_br2_iff] at hr
         rcases hr with hr | hr
-        · simp only [vis_bind, pure_bind', CTree.iterK] at hr
+        · simp only [vis_bind, pure_bind, CTree.iterK] at hr
           obtain ⟨⟨⟩, rfl, rfl⟩ := trans_vis_inv hr
           exact .inl ⟨kp (), trans_AVis hact (), rfl⟩
-        · rw [CTree.bind_assoc, trans_read (onlyReturns_head q)] at hr
+        · rw [bind_assoc, trans_read (onlyReturns_head q)] at hr
           obtain ⟨actq, hactq, hr⟩ := hr
           cases actq with
           | vis b kq =>
             by_cases hop : are_opposite a b = true
-            · simp only [hop, ↓reduceIte, step_bind, pure_bind', CTree.iterK] at hr
+            · simp only [hop, ↓reduceIte, step_bind, pure_bind, CTree.iterK] at hr
               obtain ⟨rfl, rfl⟩ := trans_step_inv hr
               exact .inr (.inr ⟨a, b, kp (), kq (), rfl, trans_AVis hact (),
                 trans_AVis hactq (), hop, rfl⟩)
@@ -137,36 +136,36 @@ theorem trans_para_iff {p q r : ccs} {l : Label ActionE} :
     · cases act with
       | ret x => exact nomatch x
       | step q' =>
-        simp only [step_bind, pure_bind', CTree.iterK] at hr
+        simp only [step_bind, pure_bind, CTree.iterK] at hr
         obtain ⟨rfl, rfl⟩ := trans_step_inv hr
         exact .inr (.inl ⟨q', trans_ABr hact, rfl⟩)
       | vis b kq =>
-        simp only [vis_bind, pure_bind', CTree.iterK] at hr
+        simp only [vis_bind, pure_bind, CTree.iterK] at hr
         obtain ⟨⟨⟩, rfl, rfl⟩ := trans_vis_inv hr
         exact .inr (.inl ⟨kq (), trans_AVis hact (), rfl⟩)
   · rintro (⟨p', hp, rfl⟩ | ⟨q', hq, rfl⟩ | ⟨a, b, p', q', rfl, hp, hq, hop, rfl⟩)
     · rcases trans_ccs_cases hp with rfl | ⟨a, rfl⟩
       · refine .inl ⟨.step p', trans_head_tau hp, ?_⟩
-        simp only [step_bind, pure_bind', CTree.iterK]; exact trans.step
+        simp only [step_bind, pure_bind, CTree.iterK]; exact trans.step
       · obtain ⟨kp, hkp, rfl⟩ := trans_head_obs (F := ActionE) (C := ccsC) hp
         refine .inl ⟨.vis a kp, hkp, ?_⟩
         rw [br2_bind, trans_br2_iff]
         left
-        simp only [vis_bind, pure_bind', CTree.iterK]; exact trans.obs (E := ActionE) (e := a) ()
+        simp only [vis_bind, pure_bind, CTree.iterK]; exact trans.obs (E := ActionE) (e := a) ()
     · rcases trans_ccs_cases hq with rfl | ⟨b, rfl⟩
       · refine .inr ⟨.step q', trans_head_tau hq, ?_⟩
-        simp only [step_bind, pure_bind', CTree.iterK]; exact trans.step
+        simp only [step_bind, pure_bind, CTree.iterK]; exact trans.step
       · obtain ⟨kq, hkq, rfl⟩ := trans_head_obs (F := ActionE) (C := ccsC) hq
         refine .inr ⟨.vis b kq, hkq, ?_⟩
-        simp only [vis_bind, pure_bind', CTree.iterK]; exact trans.obs (E := ActionE) (e := b) ()
+        simp only [vis_bind, pure_bind, CTree.iterK]; exact trans.obs (E := ActionE) (e := b) ()
     · obtain ⟨kp, hkp, rfl⟩ := trans_head_obs (F := ActionE) (C := ccsC) hp
       obtain ⟨kq, hkq, rfl⟩ := trans_head_obs (F := ActionE) (C := ccsC) hq
       refine .inl ⟨.vis a kp, hkp, ?_⟩
       rw [br2_bind, trans_br2_iff]
       right
-      rw [CTree.bind_assoc, trans_read (onlyReturns_head q)]
+      rw [bind_assoc, trans_read (onlyReturns_head q)]
       refine ⟨.vis b kq, hkq, ?_⟩
-      simp only [hop, ↓reduceIte, step_bind, pure_bind', CTree.iterK]
+      simp only [hop, ↓reduceIte, step_bind, pure_bind, CTree.iterK]
       exact trans.step
 
 theorem trans_parabang_iff {p q r : ccs} {l : Label ActionE} :
@@ -177,28 +176,28 @@ theorem trans_parabang_iff {p q r : ccs} {l : Label ActionE} :
         are_opposite a b ∧ r = .guard (parabang (p' ∥ q') q)) ∨
       (∃ a b q' q'', l = .tau ∧ trans (comm a) q q' ∧ trans (comm b) q q'' ∧
         are_opposite a b ∧ r = .guard (parabang (p ∥ (q' ∥ q'')) q)) := by
-  rw [parabang, trans_iter, parabangBody, br2_bind, trans_br2_iff, CTree.bind_assoc, CTree.bind_assoc,
+  rw [parabang, trans_iter, parabangBody, br2_bind, trans_br2_iff, bind_assoc, bind_assoc,
     trans_read (onlyReturns_head p), trans_read (onlyReturns_head q)]
   constructor
   · rintro (⟨act, hact, hr⟩ | ⟨act, hact, hr⟩)
     · cases act with
       | ret x => exact nomatch x
       | step p' =>
-        simp only [step_bind, pure_bind', CTree.iterK] at hr
+        simp only [step_bind, pure_bind, CTree.iterK] at hr
         obtain ⟨rfl, rfl⟩ := trans_step_inv hr
         exact .inl ⟨p', trans_ABr hact, rfl⟩
       | vis a kp =>
         rw [br2_bind, trans_br2_iff] at hr
         rcases hr with hr | hr
-        · simp only [vis_bind, pure_bind', CTree.iterK] at hr
+        · simp only [vis_bind, pure_bind, CTree.iterK] at hr
           obtain ⟨⟨⟩, rfl, rfl⟩ := trans_vis_inv hr
           exact .inl ⟨kp (), trans_AVis hact (), rfl⟩
-        · rw [CTree.bind_assoc, trans_read (onlyReturns_head q)] at hr
+        · rw [bind_assoc, trans_read (onlyReturns_head q)] at hr
           obtain ⟨actq, hactq, hr⟩ := hr
           cases actq with
           | vis b kq =>
             by_cases hop : are_opposite a b = true
-            · simp only [hop, ↓reduceIte, step_bind, pure_bind', CTree.iterK] at hr
+            · simp only [hop, ↓reduceIte, step_bind, pure_bind, CTree.iterK] at hr
               obtain ⟨rfl, rfl⟩ := trans_step_inv hr
               exact .inr (.inr (.inl ⟨a, b, kp (), kq (), rfl, trans_AVis hact (),
                 trans_AVis hactq (), hop, rfl⟩))
@@ -209,21 +208,21 @@ theorem trans_parabang_iff {p q r : ccs} {l : Label ActionE} :
     · cases act with
       | ret x => exact nomatch x
       | step q' =>
-        simp only [step_bind, pure_bind', CTree.iterK] at hr
+        simp only [step_bind, pure_bind, CTree.iterK] at hr
         obtain ⟨rfl, rfl⟩ := trans_step_inv hr
         exact .inr (.inl ⟨q', trans_ABr hact, rfl⟩)
       | vis a kq =>
         rw [br2_bind, trans_br2_iff] at hr
         rcases hr with hr | hr
-        · simp only [vis_bind, pure_bind', CTree.iterK] at hr
+        · simp only [vis_bind, pure_bind, CTree.iterK] at hr
           obtain ⟨⟨⟩, rfl, rfl⟩ := trans_vis_inv hr
           exact .inr (.inl ⟨kq (), trans_AVis hact (), rfl⟩)
-        · rw [CTree.bind_assoc, trans_read (onlyReturns_head q)] at hr
+        · rw [bind_assoc, trans_read (onlyReturns_head q)] at hr
           obtain ⟨actq', hactq', hr⟩ := hr
           cases actq' with
           | vis b kq' =>
             by_cases hop : are_opposite a b = true
-            · simp only [hop, ↓reduceIte, step_bind, pure_bind', CTree.iterK] at hr
+            · simp only [hop, ↓reduceIte, step_bind, pure_bind, CTree.iterK] at hr
               obtain ⟨rfl, rfl⟩ := trans_step_inv hr
               exact .inr (.inr (.inr ⟨a, b, kq (), kq' (), rfl, trans_AVis hact (),
                 trans_AVis hactq' (), hop, rfl⟩))
@@ -235,37 +234,37 @@ theorem trans_parabang_iff {p q r : ccs} {l : Label ActionE} :
       ⟨a, b, q', q'', rfl, hq, hq', hop, rfl⟩)
     · rcases trans_ccs_cases hp with rfl | ⟨a, rfl⟩
       · refine .inl ⟨.step p', trans_head_tau hp, ?_⟩
-        simp only [step_bind, pure_bind', CTree.iterK]; exact trans.step
+        simp only [step_bind, pure_bind, CTree.iterK]; exact trans.step
       · obtain ⟨kp, hkp, rfl⟩ := trans_head_obs (F := ActionE) (C := ccsC) hp
         refine .inl ⟨.vis a kp, hkp, ?_⟩
         rw [br2_bind, trans_br2_iff]
         left
-        simp only [vis_bind, pure_bind', CTree.iterK]; exact trans.obs (E := ActionE) (e := a) ()
+        simp only [vis_bind, pure_bind, CTree.iterK]; exact trans.obs (E := ActionE) (e := a) ()
     · rcases trans_ccs_cases hq with rfl | ⟨a, rfl⟩
       · refine .inr ⟨.step q', trans_head_tau hq, ?_⟩
-        simp only [step_bind, pure_bind', CTree.iterK]; exact trans.step
+        simp only [step_bind, pure_bind, CTree.iterK]; exact trans.step
       · obtain ⟨kq, hkq, rfl⟩ := trans_head_obs (F := ActionE) (C := ccsC) hq
         refine .inr ⟨.vis a kq, hkq, ?_⟩
         rw [br2_bind, trans_br2_iff]
         left
-        simp only [vis_bind, pure_bind', CTree.iterK]; exact trans.obs (E := ActionE) (e := a) ()
+        simp only [vis_bind, pure_bind, CTree.iterK]; exact trans.obs (E := ActionE) (e := a) ()
     · obtain ⟨kp, hkp, rfl⟩ := trans_head_obs (F := ActionE) (C := ccsC) hp
       obtain ⟨kq, hkq, rfl⟩ := trans_head_obs (F := ActionE) (C := ccsC) hq
       refine .inl ⟨.vis a kp, hkp, ?_⟩
       rw [br2_bind, trans_br2_iff]
       right
-      rw [CTree.bind_assoc, trans_read (onlyReturns_head q)]
+      rw [bind_assoc, trans_read (onlyReturns_head q)]
       refine ⟨.vis b kq, hkq, ?_⟩
-      simp only [hop, ↓reduceIte, step_bind, pure_bind', CTree.iterK]
+      simp only [hop, ↓reduceIte, step_bind, pure_bind, CTree.iterK]
       exact trans.step
     · obtain ⟨kq, hkq, rfl⟩ := trans_head_obs (F := ActionE) (C := ccsC) hq
       obtain ⟨kq', hkq', rfl⟩ := trans_head_obs (F := ActionE) (C := ccsC) hq'
       refine .inr ⟨.vis a kq, hkq, ?_⟩
       rw [br2_bind, trans_br2_iff]
       right
-      rw [CTree.bind_assoc, trans_read (onlyReturns_head q)]
+      rw [bind_assoc, trans_read (onlyReturns_head q)]
       refine ⟨.vis b kq', hkq', ?_⟩
-      simp only [hop, ↓reduceIte, step_bind, pure_bind', CTree.iterK]
+      simp only [hop, ↓reduceIte, step_bind, pure_bind, CTree.iterK]
       exact trans.step
 
 end Examples.CCS

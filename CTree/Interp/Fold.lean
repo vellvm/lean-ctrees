@@ -3,7 +3,6 @@ import CTree.Eq.SBisim
 
 /-! Coinductive event translation and interpretation of choice trees. -/
 
-section
 namespace CTree
 open Event (Effect Handler Subeffect)
 
@@ -70,7 +69,7 @@ theorem translate_bind (t : CTree E B X) (k : X → CTree E B Y) :
 
 theorem translate_map (g : X → Y) (t : CTree E B X) :
     translate f (g <$> t) = g <$> translate f t := by
-  rw [map_eq_bind_pure, map_eq_bind_pure, translate_bind]
+  rw [map_eq_pure_bind, map_eq_pure_bind, translate_bind]
   simp [translate_ret]
 
 theorem translate_iter (s : I → CTree E B (I ⊕ X)) (i : I) :
@@ -103,7 +102,7 @@ theorem trans_translate {l : Label.{u} E} {l' : Label.{u} F} {t t' : CTree E B X
   have go {l o t'} (d : HeadStep (E := E) (B := B) (R := X) l o t') :
       ∀ {t : CTree E B X}, t.observe = o → ∀ {l'}, TranslateLabel f l l' →
         trans l' (translate f t) (translate f t') := by
-    induction d using HeadStep.induct with
+    induction d with
     | br x _ ih =>
       intro t ht l' hl
       rw [trans, observe_translate, ht]
@@ -137,7 +136,7 @@ theorem trans_translate_inv {l' : Label.{u} F} {t : CTree E B X} {u' : CTree F B
     obtain ⟨l, t', hl, ht, he⟩ := this
     exact ⟨l, t', hl, trans_iff_headStep.2 ht, he⟩
   generalize ht : (translate f t).observe = o at h
-  induction h using HeadStep.induct generalizing t <;> rw [observe_translate] at ht <;>
+  induction h generalizing t <;> rw [observe_translate] at ht <;>
     cases he : t.observe <;> rw [he] at ht <;> cases ht
   case br.br ih =>
     obtain ⟨l, t', hl, ht', rfl⟩ := ih rfl
@@ -167,24 +166,29 @@ theorem translate_sbisim {t u : CTree E B X} (h : t ~ u) : translate f t ~ trans
 
 end Translate
 
+section Interp
+universe u v
+variable {E B : Effect.{u}} {M : Type u → Type v} {X : Type u}
+
+/-- Implement the events of a tree with `h`, in any monad that can iterate, branch over `B`, step
+and be stuck (Rocq `interp`). The rest of the tree is the loop state: each node ends a turn, so
+the loop of `M` decides how its continuation is guarded. -/
+def interp [Monad M] [MonadIter M] [MonadStuck M] [MonadStep M] [MonadBr B M] (h : Handler E M)
+    (t : CTree E B X) : M X :=
+  MonadIter.iter (fun t : CTree E B X => match t.observe with
+    | .ret r => pure (.inr r)
+    | .stuck => mstuck
+    | .step t => mstep >>= fun _ => pure (.inl t)
+    | .guard t => pure (.inl t)
+    | .vis e k => h e >>= fun x => pure (.inl (k x))
+    | .br c k => mbr c >>= fun x => pure (.inl (k x))) t
+
+end Interp
+
 section interpLaws
 universe u
 open Coinduction CTree
 variable {E F C D : Effect.{u}} [C -< D] {X Y I : Type u}
-
-/-- One turn of the interpreter: the rest of the source tree is the loop state. -/
-def interpBody (h : Handler E (CTree F D)) (t : CTree E C X) : CTree F D (CTree E C X ⊕ X) :=
-  match t.observe with
-  | .ret r => pure (.inr r)
-  | .stuck => .stuck
-  | .step t => .step (pure (.inl t))
-  | .guard t => pure (.inl t)
-  | .vis e k => h e >>= fun x => pure (.inl (k x))
-  | .br c k => .br' c fun x => pure (.inl (k x))
-
-/-- Implement events with `h`, guarding the continuation of each handled node. -/
-def interp (h : Handler E (CTree F D)) (t : CTree E C X) : CTree F D X :=
-  iter (interpBody h) t
 
 variable (h : Handler E (CTree F D))
 
@@ -196,8 +200,9 @@ theorem unfold_interp (t : CTree E C X) :
       | .guard t => .guard (interp h t)
       | .vis e k => h e >>= fun x => .guard (interp h (k x))
       | .br c k => .br' c fun x => .guard (interp h (k x)) := by
-  rw [interp, unfold_iter, interpBody]
-  cases t.observe <;> simp [iterK, interp]
+  simp only [interp, MonadIter.iter]
+  rw [unfold_iter]
+  cases t.observe <;> simp [iterK, mstuck, mstep, mbr]
 
 @[simp] theorem interp_ret (x : X) : interp h (pure x : CTree E C X) = pure x := by
   rw [unfold_interp, observe_pure]
@@ -246,7 +251,7 @@ theorem interp_bind (t : CTree E C X) (k : X → CTree E C Y) :
 
 theorem interp_map (f : X → Y) (t : CTree E C X) :
     interp h (f <$> t) = f <$> interp h t := by
-  rw [map_eq_bind_pure, map_eq_bind_pure, interp_bind]
+  rw [map_eq_pure_bind, map_eq_pure_bind, interp_bind]
   simp [interp_ret]
 
 theorem interp_iter (s : I → CTree E C (I ⊕ X)) (i : I) :
@@ -279,21 +284,11 @@ universe u
 open Coinduction CTree
 variable {E F C D : Effect.{u}} [C -< D] {S : Type u} {X Y I : Type u}
 
-/-- One turn of the stateful interpreter: the loop state is the rest of the tree and the state. -/
-def interpStateBody (h : Handler E (StateT S (CTree F D))) (p : CTree E C X × S) :
-    CTree F D ((CTree E C X × S) ⊕ (X × S)) :=
-  match p.1.observe with
-  | .ret r => pure (.inr (r, p.2))
-  | .stuck => .stuck
-  | .step t => .step (pure (.inl (t, p.2)))
-  | .guard t => pure (.inl (t, p.2))
-  | .vis e k => h e p.2 >>= fun a => pure (.inl (k a.1, a.2))
-  | .br c k => .br' c fun x => pure (.inl (k x, p.2))
-
-/-- Interpret events in state, threading the latest state through each loop back edge. -/
+/-- Interpret events in state: `interp` in the monad `StateT S (CTree F D)`, whose loop threads the
+latest state through each back edge. -/
 def interp_state (h : Handler E (StateT S (CTree F D))) (t : CTree E C X) :
     StateT S (CTree F D) X :=
-  fun s => iter (interpStateBody h) (t, s)
+  interp h t
 
 variable (h : Handler E (StateT S (CTree F D)))
 
@@ -305,8 +300,12 @@ theorem unfold_interp_state (t : CTree E C X) (s : S) :
       | .guard t => .guard (interp_state h t s)
       | .vis e k => h e s >>= fun a => .guard (interp_state h (k a.1) a.2)
       | .br c k => .br' c fun x => .guard (interp_state h (k x) s) := by
-  rw [interp_state, unfold_iter, interpStateBody]
-  cases t.observe <;> simp [iterK, interp_state, CTree.br']
+  have hb {α β : Type u} (x : StateT S (CTree F D) α) (f : α → StateT S (CTree F D) β) (s : S) :
+      (x >>= f) s = x s >>= fun p => f p.1 p.2 := rfl
+  have hp {α : Type u} (a : α) (s : S) : (pure a : StateT S (CTree F D) α) s = pure (a, s) := rfl
+  simp only [interp_state, interp, MonadIter.iter]
+  rw [unfold_iter]
+  cases t.observe <;> simp [iterK, mstuck, mstep, mbr, hb, hp]
 
 @[simp] theorem interp_state_ret (r : X) (s : S) :
     interp_state h (pure r : CTree E C X) s = pure (r, s) := by
@@ -367,7 +366,7 @@ theorem interp_state_bind (t : CTree E C X) (k : X → CTree E C Y) (s : S) :
 
 theorem interp_state_map (f : X → Y) (t : CTree E C X) (s : S) :
     interp_state h (f <$> t) s = (fun p => (f p.1, p.2)) <$> interp_state h t s := by
-  rw [map_eq_bind_pure, map_eq_bind_pure, interp_state_bind]
+  rw [map_eq_pure_bind, map_eq_pure_bind, interp_state_bind]
   simp [interp_state_ret]
 
 theorem interp_state_iter (st : I → CTree E C (I ⊕ X)) (i : I) (s : S) :
@@ -378,14 +377,14 @@ theorem interp_state_iter (st : I → CTree E C (I ⊕ X)) (i : I) (s : S) :
   revert i s
   coinduction R hR CIH
   intro i s
-  rw [unfold_iter st i, unfold_iter, interp_state_bind, bind_map]
+  rw [unfold_iter st i, unfold_iter, interp_state_bind, bind_map_left]
   refine equ_chain_bind (.step hR) _ fun ⟨z, s'⟩ => ?_
   cases z with
   | inl j =>
-    simp only [iterK, interp_state_guard, Function.comp_apply, Sum.elim_inl]
+    simp only [iterK, interp_state_guard, Sum.elim_inl]
     exact equF_guard (CIH j s')
   | inr x =>
-    simp only [iterK, ret_eq_pure, interp_state_ret, Function.comp_apply, Sum.elim_inr]
+    simp only [iterK, ret_eq_pure, interp_state_ret, Sum.elim_inr]
     exact equ_chain_refl (.step hR) _
 
 theorem interp_state_unfold_iter (st : I → CTree E C (I ⊕ X)) (i : I) (s : S) :

@@ -10,23 +10,6 @@ open Event (Effect Handler Subeffect)
 
 variable {E C : Effect.{u}} {S : Type u}
 
-section StateMonadOperations
-variable {M : Type u → Type v}
-
-instance [Functor M] [MonadIter M] : MonadIter (StateT S M) where
-  iter body init s := MonadIter.iter (fun (i, s) =>
-    (fun (r, s') => Sum.map (·, s') (·, s') r) <$> body i s) (init, s)
-
-variable [Monad M]
-
-instance [MonadBr C M] : MonadBr C (StateT S M) := ⟨fun c s => do let x ← mbr c; pure (x, s)⟩
-instance [MonadTrigger E M] : MonadTrigger E (StateT S M) :=
-  ⟨fun e s => do let x ← mtrigger e; pure (x, s)⟩
-instance [MonadStuck M] : MonadStuck (StateT S M) := ⟨fun _ => mstuck⟩
-instance [MonadStep M] : MonadStep (StateT S M) := ⟨fun s => do let _ ← mstep; pure (⟨⟩, s)⟩
-
-end StateMonadOperations
-
 section StateE
 variable (S : Type u)
 
@@ -101,7 +84,7 @@ private theorem interp_reach {l t r} (ht : trans (E := E) (B := C) (R := X) l t 
   have go {l o r} (d : HeadStep (E := E) (B := C) (R := X) l o r) :
       ∃ p, Direct l p r ∧ ∀ l' z, HeadStep l' (interpLayer run h dec enc s p) z →
         HeadStep l' (interpLayer run h dec enc s o) z := by
-    induction d using HeadStep.induct with
+    induction d with
     | @br c x k _ _ _ ih =>
       obtain ⟨p, hp, lift⟩ := ih
       obtain ⟨y, hy⟩ := LawfulSubeffect.map_surj (E₂ := D) c x
@@ -149,7 +132,7 @@ private theorem det_bind_guard {V : Type u} {q : CTree.{u} F D V} {a : V}
       exact sbisim_trans (sbisim_of_observe_eq (he.trans (observe_guard _).symm))
         (sbisim_trans (sb_guard _) ih)
   grw [hr]
-  rw [pure_bind']
+  rw [pure_bind]
   exact sb_guard (k a)
 
 /-- Match one output transition, descending in fuel whenever an input event is handled silently. -/

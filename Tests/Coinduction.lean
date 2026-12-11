@@ -1,3 +1,4 @@
+/- SPDX-License-Identifier: MIT -/
 import Coinduction
 
 /-! Tests for the coinduction tactics (← `tests.v`). -/
@@ -6,6 +7,7 @@ set_option warn.sorry false
 
 namespace Tests.Coinduction
 open _root_.Coinduction
+open OrderHom (gfp)
 
 section
 variable (b c s : Rel Nat Nat →o Rel Nat Nat)
@@ -124,15 +126,13 @@ example : ∀ x, gfp t x true x := by
 
 end
 
-/-! Knaster–Tarski, and its agreement with Mathlib. -/
+/-! The greatest fixpoint is Mathlib's, and the least element of the final chain. -/
 section
 variable {X : Type} [CompleteLattice X] (f : X →o X)
 
-example : f (gfp f) = gfp f := gfp_fp
-example (x : X) (h : x ≤ f x) : x ≤ gfp f := le_gfp h
-example : gfp f = OrderHom.gfp f := gfp_eq_orderHom_gfp f
-example : IsGreatest (Function.fixedPoints f) (gfp f) := isGreatest_gfp f
-example : ((⊤ : Function.fixedPoints f) : X) = gfp f := top_fixedPoints f
+example : Chain f (gfp f) := gfp_chain f
+example (x : X) (hx : Chain f x) : gfp f ≤ x := gfp_le_chain hx
+example (x : X) (hx : Chain f x) : f x ≤ x := b_chain hx
 
 end
 

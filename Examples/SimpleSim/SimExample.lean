@@ -4,7 +4,6 @@ import CTree.SSim.SSim
 
 /-! Simulating alternating output with a nondeterministic printer (← SimpleSim/SimExample.v). -/
 
-section
 namespace Examples.SimpleSim
 open Event CTree Coinduction
 
@@ -22,7 +21,7 @@ theorem unfold_t : t ~ .vis true fun _ ↦ .vis false fun _ ↦ t := by
   apply sb_vis; intro _
   rw [vis_bind]
   apply sb_vis; intro _
-  rw [pure_bind']
+  rw [pure_bind]
   exact sb_guard t
 
 theorem unfold_u : u ~ .br' (B₁ := B2) ⟨⟩ fun b ↦ .vis b.down fun _ ↦ u := by
@@ -32,14 +31,14 @@ theorem unfold_u : u ~ .br' (B₁ := B2) ⟨⟩ fun b ↦ .vis b.down fun _ ↦ 
   intro b
   rw [vis_bind]
   apply sb_vis; intro _
-  rw [pure_bind']
+  rw [pure_bind]
   exact sb_guard u
 
 theorem unfold_u' : u' ~ CTree.br2 (CTree.trigger true) (CTree.trigger false) >>= fun _ ↦
     .guard u' := by
   apply sbisim_trans sbisim_iter_unfold
   rw [bind_assoc]
-  simp only [pure_bind', CTree.iterK]
+  simp only [pure_bind, CTree.iterK]
   exact sbisim_refl _
 
 theorem sim_t_u : t ≲ u := by

@@ -9,7 +9,6 @@ Common branching interfaces, as `Effect`s whose inputs index the branches and wh
 the branch choices (← `Core/Index.v`).
 -/
 
-section
 namespace CTree
 open Event (Effect)
 
@@ -41,7 +40,6 @@ unif_hint (x : Bn.{u}.I) where |- Bn.{u}.O x ≟ ULift.{u} (Fin x.down)
 @[implicit_reducible] def BN : Effect.{u} := ⟨PUnit, fun _ => ULift Nat⟩
 unif_hint (x : BN.{u}.I) where |- BN.{u}.O x ≟ ULift.{u} Nat
 
-abbrev B01 : Effect.{u} := B0 ⊕ₑ B1
 abbrev B02 : Effect.{u} := B0 ⊕ₑ B1 ⊕ₑ B2
 
 end CTree

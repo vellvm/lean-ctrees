@@ -8,7 +8,6 @@ import CTree.Eq.Trans
 `step`, or `vis`) as a value of `HAction`.
 -/
 
-section
 universe u
 namespace CTree
 open Event (Effect Subeffect)
@@ -54,7 +53,7 @@ private theorem trans_head_forward [LawfulSubeffect B C] {l : Label E} {o : CTre
         trans (.val (HAction.step u)) (t.head : CTree F C (HAction E B X)) .stuck) ∧
       (∀ r : X, l = .val r →
         trans (.val (HAction.ret (E := E) (B := B) r)) (t.head : CTree F C (HAction E B X)) .stuck) := by
-  induction d using HeadStep.induct with
+  induction d with
   | br x _ ih =>
     intro t ht
     obtain ⟨hobs, htau, hret⟩ := ih rfl
@@ -106,7 +105,7 @@ private theorem trans_head_backward {l : Label F} {o : CTreeF F C (HAction E B X
       (∀ t' : CTree E B X, l = .val (HAction.step t') → trans .tau t t') ∧
       (∀ (e : E.I) (k : E.O e → CTree E B X), l = .val (HAction.vis e k) →
         ∀ x : E.O e, trans (.obs e x) t (k x)) := by
-  induction d using HeadStep.induct with
+  induction d with
   | br x _ ih =>
     intro t ht
     rw [unfold_head] at ht

@@ -1,3 +1,4 @@
+/- SPDX-License-Identifier: MIT -/
 import Qpf
 import CTree.Core.Utils
 import CTree.Core.Index
@@ -9,9 +10,6 @@ import CTree.Core.Index
 QPFTypes. `observe` exposes one layer, `corec` builds a tree from a state machine, and `bisim`
 proves two trees equal by a bisimulation: `=` is Rocq's `equ`.
 -/
-
--- `codata` declares `CTree.CTree` inside `namespace CTree`
-set_option linter.dupNamespace false
 
 universe u w w'
 namespace CTree
@@ -134,6 +132,12 @@ open CTree
 
 theorem observe_inj {t u : CTree E B R} (h : observe t = observe u) : t = u := by
   rw [← go_observe t, ← go_observe u, h]
+
+/-- Two trees are equal iff their outermost layers are. `simp [observe_inj_iff]` decides an
+equation between two constructors, e.g. `pure r ≠ .stuck` or
+`.vis e k = .vis e' k' ↔ e = e' ∧ k ≍ k'`. -/
+theorem observe_inj_iff {t u : CTree E B R} : t = u ↔ observe t = observe u :=
+  ⟨congrArg _, observe_inj⟩
 
 @[simp] theorem observe_ret (r : R) : observe (.ret r : CTree E B R) = .ret r :=
   observe_go (.ret r)
@@ -276,12 +280,7 @@ instance : Monad (CTree.{u} E B) where
   pure := CTree.ret
   bind := CTree.bind
 
-/-- Functorial map: `map f t = t >>= fun x => pure (f x)`. -/
-def CTree.map (f : R → S) (t : CTree E B R) : CTree E B S := f <$> t
-
 @[simp] theorem ret_eq_pure (r : R) : (CTree.ret r : CTree E B R) = pure r := rfl
-@[simp] theorem bind_eq (t : CTree E B R) (k : R → CTree E B S) : CTree.bind t k = t >>= k := rfl
-@[simp] theorem map_eq (f : R → S) (t : CTree E B R) : CTree.map f t = f <$> t := rfl
 
 @[simp] theorem observe_pure (r : R) : (pure r : CTree E B R).observe = .ret r := observe_ret r
 
@@ -301,8 +300,6 @@ theorem observe_bind (t : CTree E B R) (k : R → CTree E B S) :
   refine (observe_bind' t k).trans ?_
   cases observe t <;> rfl
 
-@[simp] theorem pure_bind' (r : R) (k : R → CTree E B S) : pure r >>= k = k r :=
-  observe_inj (by rw [observe_bind, observe_pure]; rfl)
 @[simp] theorem stuck_bind (k : R → CTree E B S) : CTree.stuck >>= k = .stuck :=
   observe_inj (by rw [observe_bind, observe_stuck, observe_stuck]; rfl)
 @[simp] theorem step_bind (t : CTree E B R) (k : R → CTree E B S) :
@@ -319,39 +316,9 @@ theorem observe_bind (t : CTree E B R) (k : R → CTree E B S) :
   observe_inj (by rw [observe_bind, observe_br, observe_br]; rfl)
 
 instance : LawfulMonad (CTree.{u} E B) :=
-  LawfulMonad.mk' _ (id_map := fun t => bind_ret' t) (pure_bind := fun x f => pure_bind' x f)
+  LawfulMonad.mk' _ (id_map := fun t => bind_ret' t)
+    (pure_bind := fun _ _ => observe_inj (by rw [observe_bind, observe_pure]; rfl))
     (bind_assoc := bind_assoc')
-
-/-- The closure of `r` under a common prefix `t >>= ·`. -/
-inductive BindClo (r : CTree E B R → CTree E B R → Prop) : CTree E B R → CTree E B R → Prop
-  | intro {S : Type u} (t : CTree E B S) (k k' : S → CTree E B R) :
-      (∀ x, r (k x) (k' x) ∨ k x = k' x) → BindClo r (t >>= k) (t >>= k')
-
-theorem BindClo.of {r : CTree E B R → CTree E B R → Prop} {a b : CTree E B R}
-    (h : r a b ∨ a = b) : BindClo r a b := by
-  have := BindClo.intro (r := r) (pure PUnit.unit : CTree E B PUnit) (fun _ => a) (fun _ => b)
-    (fun _ => h)
-  simpa only [pure_bind'] using this
-
-/-- Bisimulation up to bind and equality. -/
-theorem bisim_bind (r : CTree E B R → CTree E B R → Prop)
-    (h : ∀ t u, r t u → CTreeF.Matches (BindClo r) (observe t) (observe u)) :
-    ∀ t u, r t u → t = u := by
-  intro t u htu
-  refine bisim (BindClo r) ?_ t u (.of (.inl htu))
-  rintro _ _ ⟨t, k, k', hk⟩
-  rw [observe_bind, observe_bind]
-  cases observe t with
-  | ret x =>
-    rcases hk x with hr | he
-    · exact h _ _ hr
-    · simp only [CTreeF.bind, he]
-      exact CTreeF.Matches.refl (fun a => .of (.inr rfl)) _
-  | stuck => exact .stuck
-  | step t => exact .step (.intro t k k' hk)
-  | guard t => exact .guard (.intro t k k' hk)
-  | vis e g => exact .vis e fun x => .intro (g x) k k' hk
-  | br c g => exact .br c fun x => .intro (g x) k k' hk
 
 /-! ## Iteration -/
 
@@ -401,9 +368,6 @@ theorem observe_iter (body : I → CTree E B (I ⊕ R)) (i : I) :
 /-- A branching whose every branch first takes an observable step. -/
 def CTree.brS (c : B.I) (k : B.O c → CTree E B R) : CTree E B R := .br c fun x => .step (k x)
 
-theorem brS_eq (c : B.I) (k : B.O c → CTree E B R) :
-    CTree.brS c k = .br c fun x => .step (k x) := rfl
-
 @[simp] theorem brS_bind (c : B.I) (h : B.O c → CTree E B R) (k : R → CTree E B S) :
     CTree.brS c h >>= k = .brS c fun x => h x >>= k := by
   simp only [CTree.brS, br_bind, step_bind]
@@ -420,26 +384,7 @@ theorem brS_eq (c : B.I) (k : B.O c → CTree E B R) :
 @[simp] theorem map_brS (f : R → S) (c : B.I) (h : B.O c → CTree E B R) :
     f <$> CTree.brS c h = .brS c fun x => f <$> h x := brS_bind c h _
 
-theorem map_id (t : CTree E B R) : id <$> t = t := id_map t
-
-theorem map_map (f : R → S) (g : S → T) (t : CTree E B R) :
-    g <$> (f <$> t) = (g ∘ f) <$> t := (comp_map f g t).symm
-
-theorem bind_map (f : R → S) (t : CTree E B R) (k : S → CTree E B T) :
-    (f <$> t) >>= k = t >>= (k ∘ f) := bind_map_left f t k
-
-theorem map_bind (f : S → T) (t : CTree E B R) (k : R → CTree E B S) :
-    f <$> (t >>= k) = t >>= fun x => f <$> k x := _root_.map_bind f t k
-
-theorem bind_pure (t : CTree E B R) : t >>= pure = t := _root_.bind_pure t
-
-theorem bind_assoc (t : CTree E B R) (k : R → CTree E B S) (h : S → CTree E B T) :
-    (t >>= k) >>= h = t >>= fun x => k x >>= h := LawfulMonad.bind_assoc t k h
-
-theorem map_eq_bind_pure (f : R → S) (t : CTree E B R) :
-    f <$> t = t >>= fun x => pure (f x) := rfl
-
-@[simp] theorem ret_eq_ret_iff {r s : R} : (CTree.ret r : CTree E B R) = .ret s ↔ r = s :=
+@[simp] theorem pure_eq_pure_iff {r s : R} : (pure r : CTree E B R) = pure s ↔ r = s :=
   ⟨fun h => by simpa using congrArg CTree.observe h, fun h => h ▸ rfl⟩
 @[simp] theorem step_eq_step_iff {t u : CTree E B R} : t.step = u.step ↔ t = u :=
   ⟨fun h => by simpa using congrArg CTree.observe h, fun h => h ▸ rfl⟩
@@ -551,7 +496,7 @@ def CTree.iterS (s : I → CTree E B (I ⊕ R)) (i : I) : CTree E B R :=
     | .inr r => .ret (.inr r)) i
 
 theorem unfold_spin : (CTree.spin : CTree E B R) = .guard .spin :=
-  (unfold_iter _ _).trans (pure_bind' _ _)
+  (unfold_iter _ _).trans (pure_bind _ _)
 theorem unfold_spinS : (CTree.spinS : CTree E B R) = .step (.guard .spinS) :=
   (unfold_iter _ _).trans (by simp [iterK, CTree.spinS])
 theorem unfold_spin_gen (c : B.I) :
@@ -574,7 +519,7 @@ theorem unfold_spinS_gen (c : B.I) :
 
 theorem observe_map (f : R → S) (t : CTree E B R) :
     observe (f <$> t) = CTreeF.map f (f <$> ·) (observe t) := by
-  rw [map_eq_bind_pure, observe_bind]
+  rw [map_eq_pure_bind, observe_bind]
   cases observe t <;> simp [CTreeF.bind, CTreeF.map]
 
 theorem unfold_forever (k : R → CTree E B R) (i : R) :
@@ -589,94 +534,6 @@ theorem unfold_iterS (s : I → CTree E B (I ⊕ R)) (i : I) :
   apply congrArg (s i >>= ·)
   funext a
   cases a <;> simp [iterK, iterS]
-
-/-! ## Constructor mismatches -/
-
-section Mismatch
-variable {r r' : R} {t t' : CTree E B R} {e e' : E.I} {c c' : B.I}
-  {ke : E.O e → CTree E B R} {ke' : E.O e' → CTree E B R}
-  {kc : B.O c → CTree E B R} {kc' : B.O c' → CTree E B R}
-
-@[simp] theorem pure_ne_stuck : (pure r : CTree E B R) ≠ .stuck :=
-  fun h => by simpa using congrArg CTree.observe h
-@[simp] theorem pure_ne_step : (pure r : CTree E B R) ≠ .step t' :=
-  fun h => by simpa using congrArg CTree.observe h
-@[simp] theorem pure_ne_guard : (pure r : CTree E B R) ≠ .guard t' :=
-  fun h => by simpa using congrArg CTree.observe h
-@[simp] theorem pure_ne_vis : (pure r : CTree E B R) ≠ .vis e' ke' :=
-  fun h => by simpa using congrArg CTree.observe h
-@[simp] theorem pure_ne_br : (pure r : CTree E B R) ≠ .br c' kc' :=
-  fun h => by simpa using congrArg CTree.observe h
-@[simp] theorem stuck_ne_pure : (.stuck : CTree E B R) ≠ pure r' :=
-  fun h => by simpa using congrArg CTree.observe h
-@[simp] theorem stuck_ne_step : (.stuck : CTree E B R) ≠ .step t' :=
-  fun h => by simpa using congrArg CTree.observe h
-@[simp] theorem stuck_ne_guard : (.stuck : CTree E B R) ≠ .guard t' :=
-  fun h => by simpa using congrArg CTree.observe h
-@[simp] theorem stuck_ne_vis : (.stuck : CTree E B R) ≠ .vis e' ke' :=
-  fun h => by simpa using congrArg CTree.observe h
-@[simp] theorem stuck_ne_br : (.stuck : CTree E B R) ≠ .br c' kc' :=
-  fun h => by simpa using congrArg CTree.observe h
-@[simp] theorem step_ne_pure : (.step t : CTree E B R) ≠ pure r' :=
-  fun h => by simpa using congrArg CTree.observe h
-@[simp] theorem step_ne_stuck : (.step t : CTree E B R) ≠ .stuck :=
-  fun h => by simpa using congrArg CTree.observe h
-@[simp] theorem step_ne_guard : (.step t : CTree E B R) ≠ .guard t' :=
-  fun h => by simpa using congrArg CTree.observe h
-@[simp] theorem step_ne_vis : (.step t : CTree E B R) ≠ .vis e' ke' :=
-  fun h => by simpa using congrArg CTree.observe h
-@[simp] theorem step_ne_br : (.step t : CTree E B R) ≠ .br c' kc' :=
-  fun h => by simpa using congrArg CTree.observe h
-@[simp] theorem guard_ne_pure : (.guard t : CTree E B R) ≠ pure r' :=
-  fun h => by simpa using congrArg CTree.observe h
-@[simp] theorem guard_ne_stuck : (.guard t : CTree E B R) ≠ .stuck :=
-  fun h => by simpa using congrArg CTree.observe h
-@[simp] theorem guard_ne_step : (.guard t : CTree E B R) ≠ .step t' :=
-  fun h => by simpa using congrArg CTree.observe h
-@[simp] theorem guard_ne_vis : (.guard t : CTree E B R) ≠ .vis e' ke' :=
-  fun h => by simpa using congrArg CTree.observe h
-@[simp] theorem guard_ne_br : (.guard t : CTree E B R) ≠ .br c' kc' :=
-  fun h => by simpa using congrArg CTree.observe h
-@[simp] theorem vis_ne_pure : (.vis e ke : CTree E B R) ≠ pure r' :=
-  fun h => by simpa using congrArg CTree.observe h
-@[simp] theorem vis_ne_stuck : (.vis e ke : CTree E B R) ≠ .stuck :=
-  fun h => by simpa using congrArg CTree.observe h
-@[simp] theorem vis_ne_step : (.vis e ke : CTree E B R) ≠ .step t' :=
-  fun h => by simpa using congrArg CTree.observe h
-@[simp] theorem vis_ne_guard : (.vis e ke : CTree E B R) ≠ .guard t' :=
-  fun h => by simpa using congrArg CTree.observe h
-@[simp] theorem vis_ne_br : (.vis e ke : CTree E B R) ≠ .br c' kc' :=
-  fun h => by simpa using congrArg CTree.observe h
-@[simp] theorem br_ne_pure : (.br c kc : CTree E B R) ≠ pure r' :=
-  fun h => by simpa using congrArg CTree.observe h
-@[simp] theorem br_ne_stuck : (.br c kc : CTree E B R) ≠ .stuck :=
-  fun h => by simpa using congrArg CTree.observe h
-@[simp] theorem br_ne_step : (.br c kc : CTree E B R) ≠ .step t' :=
-  fun h => by simpa using congrArg CTree.observe h
-@[simp] theorem br_ne_guard : (.br c kc : CTree E B R) ≠ .guard t' :=
-  fun h => by simpa using congrArg CTree.observe h
-@[simp] theorem br_ne_vis : (.br c kc : CTree E B R) ≠ .vis e' ke' :=
-  fun h => by simpa using congrArg CTree.observe h
-
-@[simp] theorem pure_eq_pure_iff : (pure r : CTree E B R) = pure r' ↔ r = r' :=
-  ⟨fun h => by simpa using congrArg CTree.observe h, fun h => h ▸ rfl⟩
-
-theorem vis_eq_vis_iff' : (.vis e ke : CTree E B R) = .vis e' ke' ↔ e = e' ∧ HEq ke ke' :=
-  ⟨fun h => by simpa using congrArg CTree.observe h, fun ⟨h1, h2⟩ => by cases h1; cases h2; rfl⟩
-
-theorem br_eq_br_iff' : (.br c kc : CTree E B R) = .br c' kc' ↔ c = c' ∧ HEq kc kc' :=
-  ⟨fun h => by simpa using congrArg CTree.observe h, fun ⟨h1, h2⟩ => by cases h1; cases h2; rfl⟩
-
-theorem spin_ne_pure : (CTree.spin : CTree E B R) ≠ pure r :=
-  fun h => by simpa using congrArg CTree.observe h
-theorem spin_ne_stuck : (CTree.spin : CTree E B R) ≠ .stuck :=
-  fun h => by simpa using congrArg CTree.observe h
-theorem spinS_ne_pure : (CTree.spinS : CTree E B R) ≠ pure r :=
-  fun h => by simpa using congrArg CTree.observe h
-theorem spinS_ne_stuck : (CTree.spinS : CTree E B R) ≠ .stuck :=
-  fun h => by simpa using congrArg CTree.observe h
-
-end Mismatch
 
 /-! ## Equations of atomic trees -/
 

@@ -5,11 +5,10 @@ import Event.Handler
 /-!
 # Utilities
 
-Monad classes for the effects a `CTree` can be interpreted into, the reflexive-transitive closure
-of a relation, and the sum of two relations (← `Core/Utils.v`).
+Monad classes for the effects a `CTree` can be interpreted into, and their `StateT` instances
+(← `Core/Utils.v`, `Interp/FoldStateT.v`).
 -/
 
-section
 namespace CTree
 open Event (Effect Handler)
 
@@ -38,82 +37,24 @@ export MonadBr (mbr)
 export MonadStep (mstep)
 export MonadStuck (mstuck)
 
-/-- Reflexive-transitive closure (Rocq/RelationAlgebra `r^*`; `Relation.TransGen r` is `r^+`). -/
-inductive Star {α : Sort v} (r : α → α → Prop) (a : α) : α → Prop
-  | refl : Star r a a
-  | tail {b c} : Star r a b → r b c → Star r a c
+/-! ## `StateT` instances -/
 
-namespace Star
-variable {α : Sort v} {r : α → α → Prop} {a b c : α}
+section StateT
+variable {E C : Effect.{u}} {S : Type u} {M : Type u → Type v}
 
-theorem single (h : r a b) : Star r a b := tail refl h
+/-- A loop of `StateT S M` is a loop of `M` whose state also carries the latest `S`. -/
+instance [Functor M] [MonadIter M] : MonadIter (StateT S M) where
+  iter body init s := MonadIter.iter (fun (i, s) =>
+    (fun (r, s') => Sum.map (·, s') (·, s') r) <$> body i s) (init, s)
 
-theorem trans (h₁ : Star r a b) (h₂ : Star r b c) : Star r a c := by
-  induction h₂ with
-  | refl => exact h₁
-  | tail _ h ih => exact tail ih h
+variable [Monad M]
 
-theorem head (h₁ : r a b) (h₂ : Star r b c) : Star r a c := trans (single h₁) h₂
+instance [MonadBr C M] : MonadBr C (StateT S M) := ⟨fun c s => do let x ← mbr c; pure (x, s)⟩
+instance [MonadTrigger E M] : MonadTrigger E (StateT S M) :=
+  ⟨fun e s => do let x ← mtrigger e; pure (x, s)⟩
+instance [MonadStuck M] : MonadStuck (StateT S M) := ⟨fun _ => mstuck⟩
+instance [MonadStep M] : MonadStep (StateT S M) := ⟨fun s => do let _ ← mstep; pure (⟨⟩, s)⟩
 
-theorem cases_head (h : Star r a c) : a = c ∨ ∃ b, r a b ∧ Star r b c := by
-  induction h with
-  | refl => exact .inl rfl
-  | tail _ hbc ih =>
-    rcases ih with rfl | ⟨b', hab', hb'⟩
-    · exact .inr ⟨_, hbc, refl⟩
-    · exact .inr ⟨b', hab', tail hb' hbc⟩
-
-/-- Induction from the head: the predicate is propagated backwards along `r`. -/
-theorem head_induction_on {P : α → Prop} (h : Star r a c) (refl : P c)
-    (head : ∀ {a b}, r a b → Star r b c → P b → P a) : P a := by
-  induction h with
-  | refl => exact refl
-  | @tail b c' hab hbc ih =>
-    exact ih (head hbc .refl refl) fun h1 h2 h3 => head h1 (Star.tail h2 hbc) h3
-
-theorem iff_transGen : Star r a b ↔ a = b ∨ Relation.TransGen r a b := by
-  constructor
-  · intro h
-    induction h with
-    | refl => exact .inl rfl
-    | tail _ hbc ih =>
-      rcases ih with rfl | h
-      · exact .inr (.single hbc)
-      · exact .inr (.tail h hbc)
-  · rintro (rfl | h)
-    · exact refl
-    · induction h with
-      | single h => exact single h
-      | tail _ h ih => exact tail ih h
-
-theorem of_transGen (h : Relation.TransGen r a b) : Star r a b := iff_transGen.2 (.inr h)
-
-theorem mono {r s : α → α → Prop} (hrs : ∀ x y, r x y → s x y) (h : Star r a b) : Star s a b := by
-  induction h with
-  | refl => exact refl
-  | tail _ h ih => exact tail ih (hrs _ _ h)
-
-end Star
-
-/-- `r^* ⋅ r^+ ⊆ r^+`. -/
-theorem Star.trans_transGen {α : Sort v} {r : α → α → Prop} {a b c : α}
-    (h₁ : Star r a b) (h₂ : Relation.TransGen r b c) : Relation.TransGen r a c := by
-  rcases iff_transGen.1 h₁ with rfl | h₁
-  · exact h₂
-  · exact h₁.trans h₂
-
-/-- `r^+ ⋅ r^* ⊆ r^+`. -/
-theorem Star.transGen_trans {α : Sort v} {r : α → α → Prop} {a b c : α}
-    (h₁ : Relation.TransGen r a b) (h₂ : Star r b c) : Relation.TransGen r a c := by
-  induction h₂ with
-  | refl => exact h₁
-  | tail _ h ih => exact .tail ih h
-
-/-- The sum of two relations. -/
-def sumRel {A1 A2 B1 B2 : Type u} (Ra : A1 → A2 → Prop) (Rb : B1 → B2 → Prop) :
-    A1 ⊕ B1 → A2 ⊕ B2 → Prop
-  | .inl a, .inl a' => Ra a a'
-  | .inr b, .inr b' => Rb b b'
-  | _, _ => False
+end StateT
 
 end CTree
