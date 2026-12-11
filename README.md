@@ -8,9 +8,13 @@ A `CTree E B X` can perform events from `E`, branch on choices from `B`, and ret
 
 - Rocq library authors: Nicolas Chappe, Paul He, Ludovic Henrio, Eleftherios Ioannidis, Yannick Zakowski, and Steve Zdancewic.
 - Indexed effects and coeffects: [DeepSpec/InteractionTrees](https://github.com/DeepSpec/InteractionTrees).
+- Coinduction by tower induction: Damien Pous's Rocq library [coinduction](https://github.com/damien-pous/coinduction).
 - License: [MIT](LICENSE).
 - Lean and Mathlib version: `v4.36.0`.
-- Imports: `import CTree` for choice trees; `import Event` for indexed effects, subeffects, and event handlers alone.
+- Coinductive types: [QPFTypes](https://github.com/alexkeizer/QPFTypes), vendored in `plugins/qpftypes`
+  (branch `dependent-binders`, commit `1ac6dd7`).
+- Imports: `import CTree` for choice trees; `import Event` for indexed effects, subeffects, and event
+  handlers alone; `import Coinduction` for tower induction and its tactics alone.
 
 ## Related papers
 
@@ -22,8 +26,8 @@ A `CTree E B X` can perform events from `E`, branch on choices from `B`, and ret
 ### Obtaining the project
 
 ```sh
-git clone https://github.com/elefthei/ctrees-lean
-cd ctrees-lean
+git clone https://github.com/vellvm/lean-ctrees
+cd lean-ctrees
 ```
 
 ### Installing dependencies and building
@@ -33,25 +37,25 @@ lake exe cache get
 lake build
 ```
 
-The default build checks `Event`, `CTree`, `Test.CTree`, and all six [ported examples](Examples/),
-including the coffee machines, CCS, and the cooperative scheduler.
+The default build checks `Coinduction`, `Event`, `CTree`, `Tests`, and all six
+[ported examples](Examples/), including the coffee machines, CCS, and the cooperative scheduler.
 
-To use the inductive API in another Lake project, pin the `ctrees` Git dependency to a commit
-that contains it. The published tag `v0.1.2` provides the earlier coinductive API.
+## Design
 
-## Changes from Rocq
+`CTree E B X` is a coinductive type, declared with the `codata` command of QPFTypes, as in Rocq.
+`observe` exposes the outermost layer of a tree, `corec` builds a tree from a state machine, and
+two trees related by a bisimulation are equal (`bisim`): Lean's `=` is Rocq's `equ`. For example
+`spin = .guard spin` (`unfold_spin`).
 
-Rocq defines choice trees coinductively. The Lean port uses inductive syntax with an explicit
-loop constructor, `iter i body`, so `map` and `bind` recurse on the tree. A loop takes the
-transitions of `body i >>= iterK body` with the same labels and residual trees. Unfolding
-`iter` adds no `tau` step.
+`iter` is a combinator, not a constructor: `iter body i = body i >>= iterK body` (`unfold_iter`),
+where `iterK` guards the back edge. A tree can be the loop state of a loop in its own universe, so
+`interp`, `Misc/Head` and the CCS parallel composition are loops on trees, as in Rocq.
 
-Lean's `=` compares syntax. For example, `spin ≠ .guard spin`, although the two trees have the
-same labelled transitions. Schedulers use `head` to find the next non-loop constructor and its
-children. In proofs, `Exposes t o` expresses that observation; `exposes_iff_head` connects the two.
-
-Strong bisimulation (`~`) compares labelled transitions. The port defines it with Mathlib's
-`OrderHom.gfp` in place of Rocq's Coinduction library. For example, a hidden choice between two
-copies of `t` satisfies `br2 t t ~ t`, while a visible choice retains a step: `brS2 t t ~ step t`.
+Strong bisimulation (`~`) compares labelled transitions. It is Mathlib's greatest fixpoint
+`OrderHom.gfp (sb Eq)`, and proofs about it use tower induction: `Coinduction/` restates the final
+chain, `tower`, the up-to principles on chain elements, and the tactics `coinduction`,
+`accumulate`, `symmetric` and `step` of the Rocq coinduction library. For example, a hidden choice
+between two copies of `t` satisfies `br2 t t ~ t`, while a visible choice retains a step:
+`brS2 t t ~ step t`.
 
 See the [porting notes](PORTING.md) for the correspondence between Rocq and Lean files.
