@@ -53,19 +53,19 @@ theorem observe_translate (t : CTree E B X) :
 
 theorem translate_bind (t : CTree E B X) (k : X → CTree E B Y) :
     translate f (t >>= k) = (translate f t >>= fun x => translate f (k x)) := by
-  refine eq_of_equ ?_
-  revert t
-  coinduction R hR CIH
-  intro t
-  change CTreeF.Matches R _ _
+  refine bisim' (fun a b => ∃ t, a = translate f (t >>= k) ∧
+    b = translate f t >>= fun x => translate f (k x)) ?_ _ _ ⟨t, rfl, rfl⟩
+  rintro _ _ ⟨t, rfl, rfl⟩
   rw [observe_translate, observe_bind, observe_bind, observe_translate]
   cases t.observe with
-  | ret x => simp only [CTreeF.bind, ← observe_translate]; exact CTreeF.Matches.refl (equ_chain_refl hR) _
+  | ret x =>
+    simp only [CTreeF.bind, ← observe_translate]
+    exact CTreeF.Matches.refl (fun _ => .inr rfl) _
   | stuck => exact .stuck
-  | step t => exact .step (CIH t)
-  | guard t => exact .guard (CIH t)
-  | vis e g => exact .vis _ fun x => CIH _
-  | br c g => exact .br c fun x => CIH _
+  | step t => exact .step (.inl ⟨t, rfl, rfl⟩)
+  | guard t => exact .guard (.inl ⟨t, rfl, rfl⟩)
+  | vis e g => exact .vis _ fun x => .inl ⟨_, rfl, rfl⟩
+  | br c g => exact .br c fun x => .inl ⟨_, rfl, rfl⟩
 
 theorem translate_map (g : X → Y) (t : CTree E B X) :
     translate f (g <$> t) = g <$> translate f t := by
@@ -74,15 +74,14 @@ theorem translate_map (g : X → Y) (t : CTree E B X) :
 
 theorem translate_iter (s : I → CTree E B (I ⊕ X)) (i : I) :
     translate f (.iter s i) = .iter (fun j => translate f (s j)) i := by
-  refine eq_of_equ ?_
-  revert i
-  coinduction R hR CIH
-  intro i
+  refine bisim_clo (fun a b => ∃ i, a = translate f (.iter s i) ∧
+    b = .iter (fun j => translate f (s j)) i) ?_ _ _ ⟨i, rfl, rfl⟩
+  rintro _ _ ⟨i, rfl, rfl⟩
   rw [unfold_iter, unfold_iter, translate_bind]
-  refine equ_chain_bind (.step hR) _ fun x => ?_
+  refine .bind _ fun x => ?_
   cases x with
-  | inl j => simp only [iterK, translate_guard]; exact equF_guard (CIH j)
-  | inr x => simp only [iterK, ret_eq_pure, translate_ret]; exact equ_chain_refl (.step hR) _
+  | inl j => simp only [iterK, translate_guard]; exact .guard (.of ⟨j, rfl, rfl⟩)
+  | inr x => simp only [iterK, ret_eq_pure, translate_ret]; exact .eq rfl
 
 theorem translate_spin : translate f (CTree.spin : CTree E B X) = CTree.spin := by
   unfold CTree.spin
@@ -230,24 +229,23 @@ theorem interp_br (c : C.I) (k : C.O c → CTree E C X) :
 
 theorem interp_bind (t : CTree E C X) (k : X → CTree E C Y) :
     interp h (t >>= k) = interp h t >>= fun x => interp h (k x) := by
-  refine eq_of_equ ?_
-  revert t
-  coinduction R hR CIH
-  intro t
+  refine bisim_clo (fun a b => ∃ t, a = interp h (t >>= k) ∧
+    b = interp h t >>= fun x => interp h (k x)) ?_ _ _ ⟨t, rfl, rfl⟩
+  rintro _ _ ⟨t, rfl, rfl⟩
   rw [unfold_interp h t, unfold_interp, observe_bind]
   cases t.observe with
-  | ret x => simp only [CTreeF.bind, pure_bind, ← unfold_interp]; exact equ_chain_refl (.step hR) _
-  | stuck => simp only [CTreeF.bind, stuck_bind]; exact equ_chain_refl (.step hR) _
+  | ret x => simp only [CTreeF.bind, pure_bind, ← unfold_interp]; exact .eq rfl
+  | stuck => simp only [CTreeF.bind, stuck_bind]; exact .eq rfl
   | step t =>
     simp only [CTreeF.bind, step_bind, guard_bind]
-    exact equF_step (b_chain hR _ _ (equF_guard (CIH t)))
-  | guard t => simp only [CTreeF.bind, guard_bind]; exact equF_guard (CIH t)
+    exact .step (.guard (.of ⟨t, rfl, rfl⟩))
+  | guard t => simp only [CTreeF.bind, guard_bind]; exact .guard (.of ⟨t, rfl, rfl⟩)
   | vis e g =>
     simp only [CTreeF.bind, bind_assoc, guard_bind]
-    exact equ_chain_bind (.step hR) _ fun x => equF_guard (CIH _)
+    exact .bind _ fun x => .guard (.of ⟨_, rfl, rfl⟩)
   | br c g =>
     simp only [CTreeF.bind, br'_bind, guard_bind]
-    exact equF_br fun x => b_chain hR _ _ (equF_guard (CIH _))
+    exact .br fun x => .guard (.of ⟨_, rfl, rfl⟩)
 
 theorem interp_map (f : X → Y) (t : CTree E C X) :
     interp h (f <$> t) = f <$> interp h t := by
@@ -256,15 +254,14 @@ theorem interp_map (f : X → Y) (t : CTree E C X) :
 
 theorem interp_iter (s : I → CTree E C (I ⊕ X)) (i : I) :
     interp h (.iter s i) = .iter (fun j => interp h (s j)) i := by
-  refine eq_of_equ ?_
-  revert i
-  coinduction R hR CIH
-  intro i
+  refine bisim_clo (fun a b => ∃ i, a = interp h (.iter s i) ∧
+    b = .iter (fun j => interp h (s j)) i) ?_ _ _ ⟨i, rfl, rfl⟩
+  rintro _ _ ⟨i, rfl, rfl⟩
   rw [unfold_iter, unfold_iter, interp_bind]
-  refine equ_chain_bind (.step hR) _ fun x => ?_
+  refine .bind _ fun x => ?_
   cases x with
-  | inl j => simp only [iterK, interp_guard]; exact equF_guard (CIH j)
-  | inr x => simp only [iterK, ret_eq_pure, interp_ret]; exact equ_chain_refl (.step hR) _
+  | inl j => simp only [iterK, interp_guard]; exact .guard (.of ⟨j, rfl, rfl⟩)
+  | inr x => simp only [iterK, ret_eq_pure, interp_ret]; exact .eq rfl
 
 theorem observe_interp (t : CTree E C X) :
     (interp h t).observe = match t.observe with
@@ -339,30 +336,29 @@ theorem unfold_interp_state (t : CTree E C X) (s : S) :
 
 theorem interp_state_bind (t : CTree E C X) (k : X → CTree E C Y) (s : S) :
     interp_state h (t >>= k) s = interp_state h t s >>= fun xs => interp_state h (k xs.1) xs.2 := by
-  refine eq_of_equ ?_
-  revert t s
-  coinduction R hR CIH
-  intro t s
+  refine bisim_clo (fun a b => ∃ t s, a = interp_state h (t >>= k) s ∧
+    b = interp_state h t s >>= fun xs => interp_state h (k xs.1) xs.2) ?_ _ _ ⟨t, s, rfl, rfl⟩
+  rintro _ _ ⟨t, s, rfl, rfl⟩
   rw [unfold_interp_state h t s, unfold_interp_state, observe_bind]
   cases t.observe with
   | ret x =>
     simp only [CTreeF.bind, pure_bind, ← unfold_interp_state]
-    exact equ_chain_refl (.step hR) _
+    exact .eq rfl
   | stuck =>
     simp only [CTreeF.bind, stuck_bind]
-    exact equ_chain_refl (.step hR) _
+    exact .eq rfl
   | step t =>
     simp only [CTreeF.bind, step_bind, guard_bind]
-    exact equF_step (b_chain hR _ _ (equF_guard (CIH t s)))
+    exact .step (.guard (.of ⟨t, s, rfl, rfl⟩))
   | guard t =>
     simp only [CTreeF.bind, guard_bind]
-    exact equF_guard (CIH t s)
+    exact .guard (.of ⟨t, s, rfl, rfl⟩)
   | vis e g =>
     simp only [CTreeF.bind, bind_assoc, guard_bind]
-    exact equ_chain_bind (.step hR) _ fun a => equF_guard (CIH (g a.1) a.2)
+    exact .bind _ fun a => .guard (.of ⟨g a.1, a.2, rfl, rfl⟩)
   | br c g =>
     simp only [CTreeF.bind, br'_bind, guard_bind]
-    exact equF_br fun x => b_chain hR _ _ (equF_guard (CIH _ s))
+    exact .br fun x => .guard (.of ⟨_, s, rfl, rfl⟩)
 
 theorem interp_state_map (f : X → Y) (t : CTree E C X) (s : S) :
     interp_state h (f <$> t) s = (fun p => (f p.1, p.2)) <$> interp_state h t s := by
@@ -373,19 +369,19 @@ theorem interp_state_iter (st : I → CTree E C (I ⊕ X)) (i : I) (s : S) :
     interp_state h (.iter st i) s = .iter (fun p =>
       (fun q => Sum.elim (fun j => .inl (j, q.2)) (fun r => .inr (r, q.2)) q.1) <$>
         interp_state h (st p.1) p.2) (i, s) := by
-  refine eq_of_equ ?_
-  revert i s
-  coinduction R hR CIH
-  intro i s
+  refine bisim_clo (fun a b => ∃ i s, a = interp_state h (.iter st i) s ∧ b = .iter (fun p =>
+      (fun q => Sum.elim (fun j => .inl (j, q.2)) (fun r => .inr (r, q.2)) q.1) <$>
+        interp_state h (st p.1) p.2) (i, s)) ?_ _ _ ⟨i, s, rfl, rfl⟩
+  rintro _ _ ⟨i, s, rfl, rfl⟩
   rw [unfold_iter st i, unfold_iter, interp_state_bind, bind_map_left]
-  refine equ_chain_bind (.step hR) _ fun ⟨z, s'⟩ => ?_
+  refine .bind _ fun ⟨z, s'⟩ => ?_
   cases z with
   | inl j =>
     simp only [iterK, interp_state_guard, Sum.elim_inl]
-    exact equF_guard (CIH j s')
+    exact .guard (.of ⟨j, s', rfl, rfl⟩)
   | inr x =>
     simp only [iterK, ret_eq_pure, interp_state_ret, Sum.elim_inr]
-    exact equ_chain_refl (.step hR) _
+    exact .eq rfl
 
 theorem interp_state_unfold_iter (st : I → CTree E C (I ⊕ X)) (i : I) (s : S) :
     interp_state h (.iter st i) s = interp_state h (st i) s >>= fun

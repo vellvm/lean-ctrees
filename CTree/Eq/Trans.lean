@@ -1,5 +1,5 @@
 /- SPDX-License-Identifier: MIT -/
-import CTree.Eq.Equ
+import CTree.Core.Definitions
 
 /-!
 # The labelled transition system of choice trees

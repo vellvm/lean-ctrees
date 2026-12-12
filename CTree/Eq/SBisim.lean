@@ -1,5 +1,6 @@
 /- SPDX-License-Identifier: MIT -/
 import CTree.Eq.Trans
+import Coinduction
 
 /-!
 # Strong bisimulation

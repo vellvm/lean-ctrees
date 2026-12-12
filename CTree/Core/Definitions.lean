@@ -535,6 +535,93 @@ theorem unfold_iterS (s : I → CTree E B (I ⊕ R)) (i : I) :
   funext a
   cases a <;> simp [iterK, iterS]
 
+/-! ## Equations by coinduction (Rocq `equ`)
+
+`=` is Rocq's `equ`. `bisim_clo` proves a family of equations by coinduction up to equality,
+constructors and a common `bind` prefix. -/
+
+/-- `Clo r g` closes `r` under equality, constructors and a common `bind` prefix. When `g` is
+`true`, every use of `r` is below a constructor. -/
+inductive Clo (r : CTree E B R → CTree E B R → Prop) : Bool → CTree E B R → CTree E B R → Prop
+  | of {t u} : r t u → Clo r false t u
+  | eq {g t u} : t = u → Clo r g t u
+  | step {g t u} : Clo r false t u → Clo r g t.step u.step
+  | guard {g t u} : Clo r false t u → Clo r g t.guard u.guard
+  | vis {g} {e : E.I} {k k' : E.O e → CTree E B R} :
+      (∀ x, Clo r false (k x) (k' x)) → Clo r g (.vis e k) (.vis e k')
+  | br {g} {c : B.I} {k k' : B.O c → CTree E B R} :
+      (∀ x, Clo r false (k x) (k' x)) → Clo r g (.br c k) (.br c k')
+  | bind {g} {X : Type u} (t : CTree E B X) {k k' : X → CTree E B R} :
+      (∀ x, Clo r g (k x) (k' x)) → Clo r g (t >>= k) (t >>= k')
+
+private theorem Clo.sound {r : CTree E B R → CTree E B R → Prop} {g : Bool} {a b : CTree E B R}
+    (d : Clo r g a b) (hof : g = false → ∀ t u, r t u →
+      CTreeF.Matches (fun a b => ∃ g, Clo r g a b) (observe t) (observe u)) :
+    CTreeF.Matches (fun a b => ∃ g, Clo r g a b) (observe a) (observe b) := by
+  induction d with
+  | of h => exact hof rfl _ _ h
+  | eq h => exact h ▸ CTreeF.Matches.refl (fun _ => ⟨false, .eq rfl⟩) _
+  | step h => rw [observe_step, observe_step]; exact .step ⟨_, h⟩
+  | guard h => rw [observe_guard, observe_guard]; exact .guard ⟨_, h⟩
+  | vis h => rw [observe_vis, observe_vis]; exact .vis _ fun x => ⟨_, h x⟩
+  | br h => rw [observe_br, observe_br]; exact .br _ fun x => ⟨_, h x⟩
+  | bind t h ih =>
+    rw [observe_bind, observe_bind]
+    cases observe t with
+    | ret x => exact ih x hof
+    | stuck => exact .stuck
+    | step t => exact .step ⟨_, .bind t h⟩
+    | guard t => exact .guard ⟨_, .bind t h⟩
+    | vis e k => exact .vis e fun x => ⟨_, .bind (k x) h⟩
+    | br c k => exact .br c fun x => ⟨_, .bind (k x) h⟩
+
+/-- Bisimulation up to equality, constructors and a common `bind` prefix: `r` is contained in `=`
+when `Clo r true` relates each pair of `r`. -/
+theorem bisim_clo (r : CTree E B R → CTree E B R → Prop)
+    (h : ∀ t u, r t u → Clo r true t u) : ∀ t u, r t u → t = u := by
+  intro t u htu
+  refine bisim (fun a b => ∃ g, Clo r g a b) ?_ t u ⟨false, .of htu⟩
+  rintro a b ⟨g, d⟩
+  exact d.sound fun _ t u htu => (h t u htu).sound nofun
+
+/-! ## `iter` is natural in its continuation -/
+
+/-- Continuation used by `bind` inside a loop body. -/
+def CTree.bindK (k : R → CTree E B S) : I ⊕ R → CTree E B (I ⊕ S)
+  | .inl j => pure (.inl j)
+  | .inr r => Sum.inr <$> k r
+
+theorem iter_bind (body : I → CTree E B (I ⊕ R)) (k : R → CTree E B S) (i : I) :
+    iter body i >>= k = iter (fun j => body j >>= bindK k) i := by
+  refine bisim_clo (fun a b => ∃ i, a = iter body i >>= k ∧
+    b = iter (fun j => body j >>= bindK k) i) ?_ _ _ ⟨i, rfl, rfl⟩
+  rintro _ _ ⟨i, rfl, rfl⟩
+  rw [unfold_iter, unfold_iter, bind_assoc, bind_assoc]
+  refine .bind _ fun x => ?_
+  cases x with
+  | inl j =>
+    simp only [bindK, iterK, pure_bind, guard_bind]
+    exact .guard (.of ⟨j, rfl, rfl⟩)
+  | inr x => exact .eq (by simp [bindK, iterK])
+
+@[simp] theorem spin_bind (k : R → CTree E B S) : CTree.spin >>= k = .spin := by
+  simp [CTree.spin, iter_bind, bindK]
+
+@[simp] theorem spinS_bind (k : R → CTree E B S) : CTree.spinS >>= k = .spinS := by
+  simp [CTree.spinS, iter_bind, bindK]
+
+@[simp] theorem spin_gen_bind (c : B.I) (k : R → CTree E B S) :
+    CTree.spin_gen c >>= k = .spin_gen c := by
+  simp [CTree.spin_gen, iter_bind, bindK]
+
+@[simp] theorem spinS_gen_bind (c : B.I) (k : R → CTree E B S) :
+    CTree.spinS_gen c >>= k = .spinS_gen c := by
+  simp [CTree.spinS_gen, CTree.brS, iter_bind, bindK]
+
+@[simp] theorem map_spin (f : R → S) : f <$> (CTree.spin : CTree E B R) = .spin := spin_bind _
+
+@[simp] theorem map_spinS (f : R → S) : f <$> (CTree.spinS : CTree E B R) = .spinS := spinS_bind _
+
 /-! ## Equations of atomic trees -/
 
 section Atomic

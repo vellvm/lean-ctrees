@@ -15,7 +15,7 @@ the `codata` command of QPFTypes.
 |---|---|
 | `coinduction` library (`tower.v`, `rel.v`, `tactics.v`, `tests.v`) | `Coinduction/{Tower,Rel,Tactics}.lean`, `Tests/Coinduction.lean` |
 | `Core/{Utils,Index,CTreeDefinitions}.v`, `Eq/Shallow.v` | `CTree/Core/{Utils,Index,Definitions}.lean` |
-| `Eq/Equ.v` | `CTree/Eq/Equ.lean` (`equ` coincides with `=`; up-to principles for equations between trees) |
+| `Eq/Equ.v` | `CTree/Core/Definitions.lean` (`equ` is `=`; `bisim_clo` proves equations between trees by coinduction up to constructors and `bind`) |
 | `Eq/{Trans,SBisim}.v` | `CTree/Eq/{Trans,SBisim}.lean` (strong transitions and bisimulation) |
 | `Eq/{SSim,Trace,Visible,IterFacts}.v` | `CTree/SSim/{SSim,Trace,Visible,IterFacts}.lean` |
 | `Eq/{Epsilon,SSimAlt,SBisimAlt}.v` | `CTree/SSim/SBisimAlt.lean` (alternative bisimulation and its equivalence with `sbisim`) |
@@ -35,9 +35,9 @@ the `codata` command of QPFTypes.
 - Trees are not an inductive type: `.ret`, `.step`, `.vis`, … are functions. Match on `t.observe`.
   `simp [observe_inj_iff]` decides an equation between two constructors, such as
   `pure r ≠ .stuck`.
-- Use `=` where Rocq uses `≅`. To prove an equation by coinduction, apply `eq_of_equ`, generalise
-  the goal to `∀ xs, equ lhs rhs`, and run `coinduction R hR CIH`; `equ_chain_refl`,
-  `equ_chain_bind` and `equF_step`, … are the up-to principles.
+- Use `=` where Rocq uses `≅`. To prove an equation by coinduction, apply `bisim_clo` to the
+  relation `fun a b => ∃ xs, a = lhs ∧ b = rhs`; `Clo.of` is the coinduction hypothesis, and
+  `Clo.eq`, `Clo.step`, …, `Clo.bind` are the up-to principles.
 - `iter body i` takes the body first, as in Rocq, and `unfold_iter` is an equation.
   `MonadIter.iter` is `CTree.iter` on trees; its `StateT` instance threads the updated state
   through restarts and returns `(result, finalState)` on exit.

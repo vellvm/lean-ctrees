@@ -42,6 +42,31 @@ example : trans (.val ((5, 6) : Nat × Nat))
 example {S T : Type} (t : CTree E B R) (k : R → CTree E B S) (h : S → CTree E B T) :
     (t >>= k) >>= h = t >>= fun x => k x >>= h := bind_assoc _ _ _
 
+/-! `bisim_clo`: a loop equals the loop that runs two turns of its body per iteration. The proof
+uses the coinduction hypothesis below a `guard`, a `bind` prefix and a second `guard`. -/
+
+private def twice {I : Type} (body : I → CTree E B (I ⊕ R)) (i : I) : CTree E B (I ⊕ R) :=
+  body i >>= fun
+    | .inl j => .guard (body j)
+    | .inr r => pure (.inr r)
+
+example {I : Type} (body : I → CTree E B (I ⊕ R)) (i : I) :
+    iter body i = iter (twice body) i := by
+  refine bisim_clo (fun a b => ∃ i, a = iter body i ∧ b = iter (twice body) i) ?_ _ _
+    ⟨i, rfl, rfl⟩
+  rintro _ _ ⟨i, rfl, rfl⟩
+  rw [unfold_iter body i, unfold_iter (twice body) i, twice, bind_assoc]
+  refine .bind _ fun x => ?_
+  cases x with
+  | inl j =>
+    simp only [iterK, guard_bind]
+    rw [unfold_iter body j]
+    refine .guard (.bind _ fun y => ?_)
+    cases y with
+    | inl j' => simp only [iterK]; exact .guard (.of ⟨j', rfl, rfl⟩)
+    | inr r => exact .eq rfl
+  | inr r => exact .eq (by simp [iterK])
+
 /-! Equations between constructors are decided through `observe`. -/
 
 example (r : Nat) : (pure r : CTree E B Nat) ≠ .stuck := by simp [observe_inj_iff]
