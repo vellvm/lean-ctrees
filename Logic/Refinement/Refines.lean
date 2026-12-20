@@ -5,7 +5,8 @@ import CTree.Eq.WBisim
 /-!
 # Refinement of programs by specification trees
 
-A specification is a choice tree whose branches are universal (`A`) or existential (`B`).
+A specification is a choice tree whose branches are universal (`forall`, over `A`) or existential
+(`exists`, over `B`).
 `refines L t s` is a weak simulation of the program `t` by the spec `s` up to the label relation
 `L`: the spec answers each transition of `t` through its guards and branches, every universal
 branch and one existential branch (← entree-specs `refines`). Without universal branches it is
@@ -19,9 +20,9 @@ open Coinduction
 
 variable {E F C A B : Effect.{u}} {X Y : Type u}
 
-/-- A specification tree over events `E`: branches of `A` are universal, branches of `B` are
-existential. -/
-abbrev Spec (E A B : Effect.{u}) (X : Type u) := CTree E (A ⊕ₑ B) X
+/-- A specification tree over events `E`: `forall` branches over `A` are universal, `exists`
+branches over `B` are existential. -/
+abbrev Spec (E A B : Effect.{u}) (X : Type u) := CTree E (A ⊕ₐ B) X
 
 /-- One weak answer of a spec node. The flag says whether the answer may stop at this node, and
 the label is what the answer has emitted so far. Guards and branches are crossed without
@@ -29,13 +30,13 @@ stopping: every universal branch must answer, one existential branch must. A `st
 a `vis` or `ret` emits a label accepted by `Λ`, and `Q` holds of the emitted label and the spec
 where the answer stops. -/
 inductive HeadAnswer (Λ : Label.{u} F → Prop) (Q : Label.{u} F → Spec F A B Y → Prop) :
-    Bool → Label.{u} F → CTreeF F (A ⊕ₑ B) Y (Spec F A B Y) → Prop
+    Bool → Label.{u} F → CTreeF F (A ⊕ₐ B) Y (Spec F A B Y) → Prop
   | stop {l s} : Q l s → HeadAnswer Λ Q true l s.observe
   | guard {b l s} : HeadAnswer Λ Q false l s.observe → HeadAnswer Λ Q b l (.guard s)
   | all {b l} {a : A.I} {k : A.O a → Spec F A B Y} :
-      (∀ x, HeadAnswer Λ Q false l (k x).observe) → HeadAnswer Λ Q b l (.br (.inl a) k)
+      (∀ x, HeadAnswer Λ Q false l (k x).observe) → HeadAnswer Λ Q b l (.br (.forall a) k)
   | any {b l} {c : B.I} {k : B.O c → Spec F A B Y} (x : B.O c) :
-      HeadAnswer Λ Q false l (k x).observe → HeadAnswer Λ Q b l (.br (.inr c) k)
+      HeadAnswer Λ Q false l (k x).observe → HeadAnswer Λ Q b l (.br (.exists c) k)
   | step {b l s} : HeadAnswer Λ Q true l s.observe → HeadAnswer Λ Q b l (.step s)
   | obs {b} {e : F.I} {k : F.O e → Spec F A B Y} (y : F.O e) :
       Λ (.obs e y) → HeadAnswer Λ Q true (.obs e y) (k y).observe →
@@ -154,7 +155,7 @@ theorem refines_guard_r (h : refines L t s) : refines L t (.guard s) := by
 
 /-- An existential branch of the spec is chosen by the prover. -/
 theorem refines_any {c : B.I} {k : B.O c → Spec F A B Y} (x : B.O c) (h : refines L t (k x)) :
-    refines L t (.br (.inr c) k) := by
+    refines L t (.br (.exists c) k) := by
   revert t
   coinduction R hR ih
   intro t h l t' ht
@@ -181,7 +182,8 @@ theorem HeadAnswer.of_tau (hL : ∀ l l', L l .tau → L l l' → l' = .tau) {l 
 /-- A universal branch of the spec is refined when all its branches are. `hL` says that a
 program label answered silently is only answered silently. -/
 theorem refines_all (hL : ∀ l l', L l .tau → L l l' → l' = .tau) {a : A.I}
-    {k : A.O a → Spec F A B Y} (h : ∀ x, refines L t (k x)) : refines L t (.br (.inl a) k) := by
+    {k : A.O a → Spec F A B Y} (h : ∀ x, refines L t (k x)) :
+    refines L t (.br (.forall a) k) := by
   revert t
   coinduction R hR ih
   intro t h l t' ht
@@ -205,7 +207,7 @@ private def WAns (Λ : Label.{u} F → Prop) (Q : Label.{u} F → Spec F A B Y �
     trans l' s₁ s₂ ∧ Relation.ReflTransGen (trans .tau) s₂ s' ∧ Λ l' ∧ Q l' s'))
 
 private def HAns (Λ : Label.{u} F → Prop) (Q : Label.{u} F → Spec F A B Y → Prop)
-    (l₀ : Label.{u} F) (o : CTreeF F (A ⊕ₑ B) Y (Spec F A B Y)) : Prop :=
+    (l₀ : Label.{u} F) (o : CTreeF F (A ⊕ₐ B) Y (Spec F A B Y)) : Prop :=
   ∃ l' s₂, HeadStep l' o s₂ ∧ ((l' = .tau ∧ WAns Λ Q l₀ s₂) ∨
     (l₀ = .tau ∧ Λ l' ∧ ∃ s', Relation.ReflTransGen (trans .tau) s₂ s' ∧ Q l' s'))
 
@@ -269,7 +271,7 @@ private theorem HeadAnswer.hans {b l₀ o} (h : HeadAnswer Λ Q b l₀ o) :
   | @all b l a => exact (IsEmpty.false a).elim
   | any x _ ih =>
     obtain ⟨l', s₂, ht, h⟩ := ih.resolve_right (by simp)
-    exact .inl ⟨l', s₂, .br (B := A ⊕ₑ B) (c := Sum.inr _) x ht, h⟩
+    exact .inl ⟨l', s₂, .br (B := A ⊕ₐ B) (c := .exists _) x ht, h⟩
   | step _ ih => exact .inl ⟨.tau, _, .step, .inl ⟨rfl, WAns_of_ih ih⟩⟩
   | obs y hΛ _ ih =>
     obtain ⟨s₁, hs, hq | ⟨h, _⟩⟩ := WAns_of_ih ih

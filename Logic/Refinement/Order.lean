@@ -21,12 +21,12 @@ variable {E F C A B A' B' : Effect.{u}} {X Y Y' : Type u}
 existential branch, down to the first `step`, `vis` or `ret`, where `T` holds of the label and
 the next spec. -/
 inductive HeadForce (T : Label.{u} F → Spec F A B Y → Prop) :
-    CTreeF F (A ⊕ₑ B) Y (Spec F A B Y) → Prop
+    CTreeF F (A ⊕ₐ B) Y (Spec F A B Y) → Prop
   | guard {s} : HeadForce T s.observe → HeadForce T (.guard s)
   | all {a : A.I} {k : A.O a → Spec F A B Y} :
-      (∀ x, HeadForce T (k x).observe) → HeadForce T (.br (.inl a) k)
+      (∀ x, HeadForce T (k x).observe) → HeadForce T (.br (.forall a) k)
   | any {c : B.I} {k : B.O c → Spec F A B Y} (x : B.O c) :
-      HeadForce T (k x).observe → HeadForce T (.br (.inr c) k)
+      HeadForce T (k x).observe → HeadForce T (.br (.exists c) k)
   | step {s} : T .tau s → HeadForce T (.step s)
   | obs {e : F.I} {k : F.O e → Spec F A B Y} (y : F.O e) :
       T (.obs e y) (k y) → HeadForce T (.vis e k)
@@ -53,14 +53,14 @@ theorem forces.mono (hT : ∀ l s, T l s → T' l s) (h : forces s T) : forces s
   HeadForce.mono hT h
 
 theorem forces_all {a : A.I} {k : A.O a → Spec F A B Y} :
-    forces (.br (.inl a) k) T ↔ ∀ x, forces (k x) T := by
+    forces (.br (.forall a) k) T ↔ ∀ x, forces (k x) T := by
   refine ⟨fun h x => ?_, fun h => ?_⟩
   · unfold forces at h; rw [observe_br] at h
     cases h with | all h => exact h x
   · unfold forces; rw [observe_br]; exact .all h
 
 theorem forces_any {c : B.I} {k : B.O c → Spec F A B Y} :
-    forces (.br (.inr c) k) T ↔ ∃ x, forces (k x) T := by
+    forces (.br (.exists c) k) T ↔ ∃ x, forces (k x) T := by
   refine ⟨fun h => ?_, fun ⟨x, h⟩ => ?_⟩
   · unfold forces at h; rw [observe_br] at h
     cases h with | any x h => exact ⟨x, h⟩
@@ -133,7 +133,7 @@ private def Tr (Λ : Label.{u} F → Prop) (Q : Label.{u} F → Spec F A B Y →
   (l' = .tau ∧ Cont (A' := A') (B' := B') (Y' := Y') Λ Q l₀ s) ∨
     (l' ≠ .tau ∧ l₀ = .tau ∧ Λ l' ∧ Cont (A' := A') (B' := B') (Y' := Y') Λ Q l' s)
 
-private theorem HeadForce.answer {b l₀} {o : CTreeF F (A' ⊕ₑ B') Y' (Spec F A' B' Y')}
+private theorem HeadForce.answer {b l₀} {o : CTreeF F (A' ⊕ₐ B') Y' (Spec F A' B' Y')}
     (h : HeadForce (fun l' s₂ => ∃ s₁ : Spec F A B Y,
       Tr (A' := A') (B' := B') (Y' := Y') Λ Q l₀ l' s₁ ∧ s₁ ⊑ s₂) o) :
     HeadAnswer Λ (fun l s₂' => ∃ s₁', Q l s₁' ∧ s₁' ⊑ s₂') b l₀ o := by

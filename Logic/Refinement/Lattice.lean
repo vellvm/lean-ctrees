@@ -21,22 +21,22 @@ variable {E F C A B : Effect.{u}} {X Y : Type u}
 
 /-- Conjunction: both specs must answer. -/
 def Spec.and [B2 -< A] (s₁ s₂ : Spec F A B Y) : Spec F A B Y :=
-  .br (.inl (Subeffect.map (E₁ := B2) (E₂ := A) ⟨⟩).1) fun y =>
+  .br (.forall (Subeffect.map (E₁ := B2) (E₂ := A) ⟨⟩).1) fun y =>
     if ((Subeffect.map (E₁ := B2) (E₂ := A) ⟨⟩).2 y).down then s₁ else s₂
 
 /-- Disjunction: one of the specs must answer. -/
 def Spec.or [B2 -< B] (s₁ s₂ : Spec F A B Y) : Spec F A B Y :=
-  .br (.inr (Subeffect.map (E₁ := B2) (E₂ := B) ⟨⟩).1) fun y =>
+  .br (.exists (Subeffect.map (E₁ := B2) (E₂ := B) ⟨⟩).1) fun y =>
     if ((Subeffect.map (E₁ := B2) (E₂ := B) ⟨⟩).2 y).down then s₁ else s₂
 
 /-- The spec every program refines. -/
 def Spec.top [B0 -< A] : Spec F A B Y :=
-  .br (.inl (Subeffect.map (E₁ := B0) (E₂ := A) ⟨⟩).1) fun y =>
+  .br (.forall (Subeffect.map (E₁ := B0) (E₂ := A) ⟨⟩).1) fun y =>
     nomatch (Subeffect.map (E₁ := B0) (E₂ := A) ⟨⟩).2 y
 
 /-- The spec with no answer. -/
 def Spec.bot [B0 -< B] : Spec F A B Y :=
-  .br (.inr (Subeffect.map (E₁ := B0) (E₂ := B) ⟨⟩).1) fun y =>
+  .br (.exists (Subeffect.map (E₁ := B0) (E₂ := B) ⟨⟩).1) fun y =>
     nomatch (Subeffect.map (E₁ := B0) (E₂ := B) ⟨⟩).2 y
 
 /-- The De Morgan dual: universal and existential branches are swapped. -/
@@ -47,8 +47,8 @@ def Spec.dual (s : Spec F A B Y) : Spec F B A Y :=
     | .step t => .step t
     | .guard t => .guard t
     | .vis e k => .vis e k
-    | .br (.inl a) k => .br (.inr a) k
-    | .br (.inr b) k => .br (.inl b) k) s
+    | .br (.forall a) k => .br (.exists a) k
+    | .br (.exists b) k => .br (.forall b) k) s
 
 namespace Spec
 variable {T : Label.{u} F → Spec F A B Y → Prop} {s s₁ s₂ s₃ s₁' s₂' : Spec F A B Y}
@@ -180,8 +180,8 @@ theorem observe_dual (s : Spec F A B Y) : (Spec.dual s).observe = match s.observ
     | .step t => .step (Spec.dual t)
     | .guard t => .guard (Spec.dual t)
     | .vis e k => .vis e fun x => Spec.dual (k x)
-    | .br (.inl a) k => .br (.inr a) fun x => Spec.dual (k x)
-    | .br (.inr b) k => .br (.inl b) fun x => Spec.dual (k x) := by
+    | .br (.forall a) k => .br (.exists a) fun x => Spec.dual (k x)
+    | .br (.exists b) k => .br (.forall b) fun x => Spec.dual (k x) := by
   rw [Spec.dual, observe_corec]
   cases s.observe with
   | br c k => cases c <;> rfl
@@ -200,11 +200,11 @@ theorem dual_dual (s : Spec F A B Y) : Spec.dual (Spec.dual s) = s := by
   | br c k => cases c <;> exact .br _ fun _ => rfl
 
 theorem dual_all {a : A.I} {k : A.O a → Spec F A B Y} :
-    Spec.dual (.br (.inl a) k) = .br (.inr a) fun x => Spec.dual (k x) :=
+    Spec.dual (.br (.forall a) k) = .br (.exists a) fun x => Spec.dual (k x) :=
   observe_inj (by rw [observe_dual, observe_br, observe_br])
 
 theorem dual_any {c : B.I} {k : B.O c → Spec F A B Y} :
-    Spec.dual (.br (.inr c) k) = .br (.inl c) fun x => Spec.dual (k x) :=
+    Spec.dual (.br (.exists c) k) = .br (.forall c) fun x => Spec.dual (k x) :=
   observe_inj (by rw [observe_dual, observe_br, observe_br])
 
 theorem dual_and [B2 -< A] : Spec.dual (s₁.and s₂) = (Spec.dual s₁).or (Spec.dual s₂) := by
