@@ -224,6 +224,19 @@ theorem trans_val_invT {x : Y} (h : trans (.val x) t u) : X = Y := by
   | obs => cases hl
   | val => exact (val_eq_invT hl).symm
 
+/-- An event that has a transition has one for every answer. -/
+theorem trans_obs_all {e : E.I} {o : E.O e} (h : trans (.obs e o) t u) (o' : E.O e) :
+    ∃ u', trans (.obs e o') t u' := by
+  unfold trans at h ⊢
+  generalize t.observe = ob at h ⊢
+  generalize hl : (Label.obs e o : Label E) = l at h
+  induction h with
+  | br x _ ih => obtain ⟨u', h⟩ := ih hl; exact ⟨u', .br x h⟩
+  | guard _ ih => obtain ⟨u', h⟩ := ih hl; exact ⟨u', .guard h⟩
+  | step => cases hl
+  | @obs e₀ k x => cases hl; exact ⟨k o', .obs o'⟩
+  | val => cases hl
+
 end Forward
 
 /-! ## Stuck processes -/
