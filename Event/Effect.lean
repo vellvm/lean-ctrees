@@ -29,27 +29,6 @@ unif_hint (E₁ E₂ : Effect.{u}) (T : Type u) (e : E₁.I)  where
 unif_hint (E₁ E₂ : Effect.{u}) (T : Type u) (e : E₂.I)  where
   E₂.O e ≟ T |- (E₁ ⊕ₑ E₂).O (Sum.inr e) ≟ T
 
-/-- Index of a quantifier branch: `forall` branches are universal, `exists` existential. -/
-inductive AltSum (α β : Type u) where
-  | forall : α → AltSum α β
-  | exists : β → AltSum α β
-
-/-- Sum of a universal and an existential branch effect. Like `⊕ₑ`, with injections named by
-quantifier instead of side. -/
-@[implicit_reducible]
-def altsum (E₁ : Effect.{u}) (E₂ : Effect.{u}) : Effect.{u} where
-  I := AltSum E₁.I E₂.I
-  O
-  | .forall i => E₁.O i
-  | .exists i => E₂.O i
-
-infixr:30 " ⊕ₐ " => altsum
-
-unif_hint (E₁ E₂ : Effect.{u}) (T : Type u) (e : E₁.I)  where
-  E₁.O e ≟ T |- (E₁ ⊕ₐ E₂).O (AltSum.forall e) ≟ T
-unif_hint (E₁ E₂ : Effect.{u}) (T : Type u) (e : E₂.I)  where
-  E₂.O e ≟ T |- (E₁ ⊕ₐ E₂).O (AltSum.exists e) ≟ T
-
 class Subeffect (E₁ : Effect.{u}) (E₂ : Effect.{v}) where
   map : (i₁ : E₁.I) → ((i₂ : E₂.I) × (E₂.O i₂ → E₁.O i₁))
 

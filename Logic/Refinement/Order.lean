@@ -65,6 +65,12 @@ theorem forces_any {c : B.I} {k : B.O c → Spec F A B Y} :
   · unfold forces at h; rw [observe_br] at h
     cases h with | any x h => exact ⟨x, h⟩
   · unfold forces; rw [observe_br]; exact .any x h
+
+theorem forces_guard : forces (.guard s) T ↔ forces s T := by
+  refine ⟨fun h => ?_, fun h => ?_⟩
+  · unfold forces at h; rw [observe_guard] at h
+    cases h with | guard h => exact h
+  · unfold forces; rw [observe_guard]; exact .guard h
 end Forces
 
 /-- One round of the spec order. -/
